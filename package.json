@@ -1,0 +1,60 @@
+{
+  "name": "@agentbees-cli/bees",
+  "version": "0.1.8",
+  "description": "Switch AI coding tools without starting over: every new session in Claude Code, Codex, Kiro, Cursor, Gemini CLI or Antigravity gets the prompts, decisions and spec progress from the last one. Free for non-commercial use; AgentBees Pro adds sync across machines and teams.",
+  "keywords": [
+    "ai",
+    "coding-agent",
+    "handoff",
+    "claude-code",
+    "codex",
+    "kiro",
+    "cursor",
+    "gemini-cli",
+    "antigravity",
+    "ai-dlc",
+    "mcp"
+  ],
+  "homepage": "https://github.com/agentbees/bees#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentbees/bees.git"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "bin": {
+    "bees": "dist/bees.js"
+  },
+  "exports": {
+    ".": "./dist/bees.js",
+    "./sdk": {
+      "bun": "./src/sdk.ts",
+      "types": "./src/sdk.ts",
+      "default": "./dist/sdk.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/bees.js",
+    "dist/sdk.js",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "bun test",
+    "build": "bun build src/bees.ts --compile --outfile dist/bees",
+    "build:npm": "bun build src/bees.ts --target node --minify --outfile dist/bees.js && bun build src/sdk.ts --target node --format esm --outfile dist/sdk.js && node scripts/shebang.mjs",
+    "prepublishOnly": "bun test && bun run build:npm",
+    "build:plugin": "bun run build:npm && node scripts/plugin.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bugs": {
+    "url": "https://github.com/agentbees/bees/issues"
+  }
+}

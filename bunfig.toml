@@ -1,0 +1,3 @@
+[test]
+# Every test run gets throwaway user settings folders, so tests never read or change your real ones.
+preload = ["./test/preload.ts"]

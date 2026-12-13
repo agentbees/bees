@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tgz
+.DS_Store
+# bees's own data when bees is used on this repo
+.bees/
+__pycache__/
+*.pyc
+.idea/
+.vscode/

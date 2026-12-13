@@ -1,0 +1,31 @@
+name: Bug report
+description: Something in bees doesn't work as described
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: bees version
+      description: Output of `bees --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Coding tool
+      options: [Claude Code, Codex, Gemini CLI, Antigravity CLI, Kiro IDE, Kiro CLI, Cursor, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Include the hook event if you know it (SessionStart, Stop, …).
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `bees doctor`
+      description: Remove anything private before pasting. Never paste tokens or keys.
+      render: text

@@ -1,0 +1,56 @@
+AgentBees Non-Commercial License
+
+Copyright (c) 2026 AgentBees. All rights reserved except as granted below.
+
+This license covers the bees software in this repository and every build made from it (the npm package, the
+standalone binaries, the Python wheels, the plugins and all other packages) ("the Software").
+
+1. Non-commercial use is free. You may use, copy and modify the Software, and share it with others, at no
+   charge, for non-commercial purposes only. Non-commercial purposes are:
+   a. personal use by an individual, on their own projects, that is not for a business and not paid work;
+   b. study, teaching and research at a school, university or other non-profit educational or research
+      institution, that is not done for a business;
+   c. use by a registered charity or non-profit organization for its non-profit work;
+   d. developing, maintaining or contributing to a free, publicly available open-source project that is not
+      sold and not used to provide paid services; and
+   e. evaluating the Software for up to 30 days to decide whether to buy a commercial license.
+
+2. Commercial use needs a license from AgentBees. Any other use is commercial use, including use by, for or on
+   behalf of a company or other business; use at work or for paid work, including by employees, contractors and
+   consultants; use to develop, test or maintain a product or service that is sold or used commercially; and
+   providing the Software or its features to others as part of a product or service. Commercial use is allowed
+   only with a commercial license from AgentBees, which is included with an active paid AgentBees plan covering
+   the people using the Software, or available by agreement (https://agentbees.ai).
+
+3. Conditions. Whenever you share the Software or a modified version of it, you must:
+   a. include this license and every copyright and license notice in it;
+   b. clearly mark the changes you made, if any;
+   c. not charge for it; and
+   d. not use the names "AgentBees" or "bees" (as the name of this tool), or the AgentBees logo, for your
+      version (see TRADEMARKS.md).
+   You may not use the Software, or any part of it, to build or offer a product or service that competes with
+   the Software or with AgentBees, or remove or work around any license check or plan limit.
+
+4. Contributions. If you send AgentBees a contribution to the Software (code, documentation or anything else),
+   you grant AgentBees a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, copy,
+   modify, distribute, sublicense and license it under any terms, including commercial ones, and you confirm
+   that you have the right to grant this.
+
+5. Ownership. AgentBees keeps all rights, title and interest in the Software, except the rights this license
+   grants. You get no other rights, including no patent or trademark rights.
+
+6. Ending. If you break this license, your rights under it end automatically. They come back if you fix the
+   breach within 30 days of first learning of it, unless AgentBees has already told you in writing that they
+   have ended.
+
+7. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+   BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+8. No liability. TO THE EXTENT THE LAW ALLOWS, IN NO EVENT SHALL AGENTBEES OR THE CONTRIBUTORS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+   IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+Third-party components keep their own licenses. The logo image files in "assets/" (and the copy of the logo built
+into the dashboard) are not licensed under this license; see TRADEMARKS.md.
+
+Questions about licensing, or a commercial license: https://agentbees.ai

@@ -1,0 +1,9 @@
+{
+  "name": "agentbees",
+  "version": "0.1.0",
+  "description": "AgentBees: continuous session handoff between Gemini CLI, Claude Code, Codex, Kiro and Cursor, built on AI-DLC.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "bees": { "command": "bees", "args": ["mcp", "--tool", "gemini-cli"] }
+  }
+}

@@ -1,0 +1,42 @@
+# Trivy security scan: leaked secrets, misconfiguration and vulnerable dependencies.
+# Fails on HIGH or CRITICAL findings that have a fix.
+#
+# Runs on every push and pull request, weekly (new vulnerabilities appear without code changes),
+# and from publish.yml before a release.
+#
+# To accept a finding on purpose, add its ID to .trivyignore with a comment saying why.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned to the commit of trivy-action v0.36.0, not a movable tag: a security scanner runs with
+      # access to the repository, so a hijacked tag must not be able to change what runs here.
+      - name: Scan the repository
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: node_modules,dist
+          trivyignores: .trivyignore
+          format: table
+          exit-code: "1"

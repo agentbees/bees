@@ -1,0 +1,395 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/agentbees-logo-dark.png">
+    <img src="assets/agentbees-icon.png" alt="AgentBees" width="120">
+  </picture>
+</p>
+
+# AgentBees: switch AI coding tools without starting over
+
+Claude hit its limit? Open Codex and keep going. `bees` gives every new session the prompts, decisions and
+spec progress from the last one, in **Claude Code**, **Codex**, **Kiro**, **Cursor**, **Gemini CLI** and
+**Antigravity CLI**, on this machine or any other. Works with AI-DLC, with Kiro specs, or with neither.
+
+Source-available and local: on one machine everything stays in your repo, and `bees` makes no network calls. Free
+for personal and other non-commercial use; use at work or for a business needs a commercial license (included with
+any paid AgentBees plan). AgentBees Pro, a paid add-on built on this core, adds sync across machines and teammates, the team board
+and overlap warnings. How it works: [docs/how-it-works.md](docs/how-it-works.md).
+What it records and what never leaves your machine: [PRIVACY.md](PRIVACY.md).
+
+## Documentation
+
+**[User guide](docs/guide.md)**: install, set up each tool, everyday use, switching tools, the local dashboard,
+knowledge and search, troubleshooting. More in [docs/](docs/README.md).
+
+## Install
+
+One command, on any machine (no Node, Python or Java needed):
+
+```bash
+curl -fsSL https://agentbees.ai/install.sh | sh                 # macOS, Linux
+```
+
+```powershell
+irm https://agentbees.ai/install.ps1 | iex                       # Windows
+```
+
+Or use the package manager you already have; each gives you the same `bees` command. AgentBees works in projects in
+any language (Python, Java, Go, …): it reads your coding tools' hooks, not your code.
+
+```bash
+npm install -g @agentbees-cli/bees     # with Node 18 or newer
+pipx install agentbees                 # with Python 3.8+ (or: pip install agentbees)
+brew tap agentbees/bees https://github.com/agentbees/bees && brew install bees    # Homebrew
+winget install AgentBees.Bees          # Windows, with winget
+scoop bucket add agentbees https://github.com/agentbees/bees; scoop install agentbees/bees   # Windows, with Scoop
+sdk install bees                       # with SDKMAN! (or JBang: jbang app install bees@agentbees/bees)
+```
+
+Or download the standalone binary for your platform (macOS, Linux, Windows; no Node or Python needed) from the
+[latest release](https://github.com/agentbees/bees/releases/latest), check it against `SHA256SUMS`, and put it on
+your PATH as `bees`.
+
+Then set up your coding tools once, and turn AgentBees on in a repository (details and other levels in
+[Set up](#set-up)):
+
+```bash
+bees init --global          # once per machine: every coding tool you have installed
+cd your-repo && bees init   # once per repository
+```
+
+## Set up
+
+Two steps: set up your coding tools once per machine, then turn AgentBees on where you want handoff.
+
+```bash
+bees init --global          # once per machine: hooks for every coding tool you have installed
+cd your-repo && bees init   # once per repository: turns AgentBees on here
+```
+
+Or skip the per-repo step:
+
+```bash
+bees init --global --auto-enable    # every git repo turns on the first time a coding tool runs there
+cd ~/work/product && bees init --workspace   # repos inside this folder share one handoff
+```
+
+### Install levels
+
+| Level | What it means | How |
+| --- | --- | --- |
+| **Machine (your user)** | Hooks for each coding tool, installed once. They run in every folder but do nothing until AgentBees is on there | `bees init --global` (or per tool: `--codex`, `--gemini`, `--agy`, `--cursor`; the Claude Code plugin) |
+| **Repository** | The "on" switch and the handoff: `.bees/` in the repo. One git repo is one handoff; every subfolder shares it, so monorepos work | `bees init` in the repo, or auto-enable |
+| **Workspace** | Several repos in one folder share one handoff, conversations and knowledge (a repo with its own `.bees` keeps its own) | `bees init --workspace` in the parent folder |
+| **Every repo** | Auto-enable turns on each git repo the first time a coding tool runs there; leave one out with `bees auto-enable ignore` | `bees init --global --auto-enable`, or `bees auto-enable on` |
+
+Where each tool's hooks live: Claude Code in `~/.claude/settings.json` (with `--global`) or the repo's
+`.claude/settings.local.json` (plain `bees init`); Codex in `~/.codex`; Gemini CLI in `~/.gemini/settings.json`;
+Antigravity in `~/.gemini/config`; Cursor in `~/.cursor`. Kiro reads hooks only from each project, so it needs
+`bees init --kiro` in each repo (its MCP server is per user). When more than one set of Claude Code hooks exists,
+the closest one acts: the repo's, then your user's, then the plugin's, so nothing is recorded twice. The
+[user guide](docs/guide.md) walks through every tool, everyday use and troubleshooting.
+
+Using the Claude Code plugin instead? In Claude Code run `/plugin marketplace add agentbees/bees` and
+`/plugin install agentbees@agentbees`, then turn each repo on with
+`npx @agentbees-cli/bees init --no-claude --no-mcp` (or use auto-enable). The plugin stands aside where user or
+repo hooks exist.
+
+For Codex, add `--codex` once: it installs user-level hooks in `~/.codex/hooks.json` and the MCP
+server in `~/.codex/config.toml` (AI-DLC owns the project's `.codex/hooks.json`). Then in Codex type
+`/hooks`, press `t` to trust all, and `Esc`. See [plugins/codex](plugins/codex/README.md).
+
+For Gemini CLI, add `--gemini` once: it merges the hooks and MCP server into `~/.gemini/settings.json`
+(left untouched if that file has comments). See [plugins/gemini-cli](plugins/gemini-cli/README.md).
+
+For Antigravity CLI (`agy`), add `--agy` once: it adds an `agentbees` entry to `~/.gemini/config/hooks.json`
+and the MCP server to `~/.gemini/config/mcp_config.json`. See [plugins/antigravity](plugins/antigravity/README.md).
+
+For Kiro (IDE 1.x, or Kiro CLI started with `kiro-cli --v3`), add `--kiro`: it writes `.kiro/hooks/agentbees.json`
+beside AI-DLC's own hooks (git-ignored) and the MCP server to `~/.kiro/settings/mcp.json`. See [plugins/kiro](plugins/kiro/README.md).
+
+For Cursor (IDE or `agent` CLI), add `--cursor`: it adds entries to `~/.cursor/hooks.json` and `~/.cursor/mcp.json`.
+Restart Cursor afterwards. See [plugins/cursor](plugins/cursor/README.md).
+
+Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `bees init --global [--auto-enable] [--only <tools>]` | Set up every installed coding tool once for your user; `--auto-enable` turns on every git repo by itself |
+| `bees init [--codex] [--gemini] [--agy] [--kiro] [--cursor]` | Turn AgentBees on in this repo, plus each named tool's hooks |
+| `bees init --workspace [--name <name>]` | Make this folder a workspace: the repos inside it share one handoff |
+| `bees overlap [--staged] [--json]` | Files on this branch (or staged) that teammates are also changing on other branches (Pro and up) |
+| `bees overlap --git-hook` | Add a pre-commit hook that warns about those files; it never blocks a commit (Pro) |
+| `bees auto-enable on\|off\|status\|ignore` | Turn on every git repo automatically, or leave one out |
+| `bees status` | Work item, AI-DLC stage, changes since the brief, lock owner |
+| `bees context [--full]` | Print what a new session would receive; `--full` lifts the size limit |
+| `bees handoff <tool> [--rebuild]` | Safe-point check, optional automatic brief, release the lock, next steps |
+| `bees brief --rebuild` | Brief from AI-DLC state and the change log, keeping the agent's earlier notes |
+| `bees brief --save` | Brief from JSON on stdin (`where`, `decisions`, `rejected`, `questions`, `next`) |
+| `bees search <words>` | Search the project knowledge, every archived conversation and the change log |
+| `bees transcripts [<session>]` | List archived conversations, or print one in full (`--from N --limit N`) |
+| `bees remember <category> "<fact>"` | Keep a lasting fact: `decision`, `rejected`, `architecture`, `convention`, `gotcha`, `fact`, `question` |
+| `bees knowledge` | Print the project knowledge |
+| `bees ui [--port N] [--open]` | Local AgentBees dashboard: events from every tool, work items, briefs, conversations, knowledge, search |
+| `bees config [prompt-sharing on\|off]` | Show this repo's settings, or set whether prompt text syncs (your organization must allow it too: Organization page, Business and up) |
+| `bees doctor` | Check hooks, MCP registration, sync settings and change-log hash chain |
+| `bees hook <tool> <Event>` | Hook entry point (`claude`, `codex`, `gemini`, `agy`, `kiro`, `cursor`) |
+| `bees mcp [--plugin]` | Local MCP server: `bees_get_handoff`, `bees_save_handoff`, `bees_status`, `bees_remember`, `bees_get_knowledge`, `bees_search`, `bees_get_transcript` (`--plugin`: only in repos set up with `bees init`) |
+
+## Prompts and AI-DLC decisions
+
+Every prompt you send is recorded **in full** (secrets masked), and AI-DLC's own decisions (gate approvals and
+rejections with your reply, answered questions, plan approvals, review verdicts, scope changes, learned rules) are
+copied in full from its audit trail. The next agent sees them in the handoff; `bees context --full` shows
+everything with no size limit.
+
+## Nothing is lost: full conversations and project knowledge
+
+Switch from Claude Code to Codex after two hours and Codex can reach everything that was said, not just a summary.
+
+- **Full conversation archive.** At the end of every turn (and before the chat is condensed), bees copies what is
+  new in the tool's own transcript into `.bees/transcripts/`: your messages, the agent's replies, its tool calls and
+  short results, secrets masked. Claude Code, Codex, Gemini CLI, Antigravity CLI and Cursor hand their hooks a
+  transcript file; Kiro doesn't, so its conversation is kept from your prompts and its last reply each turn. The
+  archive stays on this machine (git-ignored). Turn it off with `"archiveTranscripts": false` in `.bees/config.json`.
+- **Project knowledge.** Lasting facts in `.bees/knowledge/` (`KNOWLEDGE.md` for people, `entries.jsonl` as the
+  record): decisions, rejected options, architecture, conventions, gotchas. It is filled from:
+  - agents, with `bees_remember` (and `learnings` in `bees_save_handoff`);
+  - every saved brief's decisions and rejected options;
+  - **AI-DLC's audit trail**: gate approvals (with your reply), requested changes (as rejected options), answered
+    questions, plan approvals, scope changes, review verdicts and learned rules (as conventions). Open questions
+    and stage completions stay in the change log only;
+  - **Kiro specs**: one entry per spec in `.kiro/specs/`, active or not, with its files, phase, task progress and
+    the requirements and design headings, updated as tasks finish.
+  It is committed to git (merged as a union), so it also reaches other machines and teammates, and it outlasts the
+  work item: once an intent or spec is done, its decisions are still in front of every new session.
+- **What the next tool sees.** Its session start carries the knowledge (within the size budget) and a list of the
+  archived conversations. Two hours of chat doesn't fit in one context, so the rest is one call away:
+  `bees_search` finds any detail in the knowledge, every conversation and the change log, and
+  `bees_get_transcript` reads a conversation page by page.
+
+## Local dashboard
+
+```bash
+bees ui --open
+```
+
+Opens the AgentBees dashboard for this repo in your browser: a timeline of events from every coding tool
+(filter by tool, event type or words; click an event for the full prompt or decision), work items with their
+AI-DLC stage or Kiro spec progress and latest brief, every archived conversation, the project knowledge, and
+search across all of it. It runs on your machine only: it listens on `127.0.0.1`, needs the one-time link it
+prints, reads `.bees/` without changing anything, and makes no outside requests.
+
+![The AgentBees local dashboard: a timeline of events from Claude Code, Codex, Gemini CLI, Cursor and AI-DLC](assets/screenshots/timeline.png)
+
+<details>
+<summary>More screenshots: work items, conversations, knowledge, search</summary>
+
+**Work items**: AI-DLC intents and Kiro specs with their stage or task progress and the latest brief.
+
+![Work items](assets/screenshots/work-items.png)
+
+**Conversations**: every archived session as a chat, here Codex continuing after Claude hit its limit.
+
+![Conversations](assets/screenshots/conversations.png)
+
+**Knowledge**: lasting facts from agents, briefs, AI-DLC decisions and Kiro specs.
+
+![Knowledge](assets/screenshots/knowledge.png)
+
+**Search**: across the knowledge, every conversation and every event.
+
+![Search](assets/screenshots/search.png)
+
+</details>
+
+## Without AI-DLC: Kiro specs
+
+bees works with or without AI-DLC. Without it, a Kiro spec (`.kiro/specs/<feature>/` with `requirements.md`,
+`design.md`, `tasks.md`) is the work item: the spec changed most recently is current, and each spec has its own
+handoff. The spec travels as knowledge: the handoff opens with
+`Kiro spec items-api · Tasks · 2 of 5 tasks done · next: 2. …`, then the task list (next task marked) and the full
+requirements and design. When they do not fit, their headings and file paths are given instead (`--full` shows
+all). Edits to the spec files and newly checked tasks are logged as they happen, whichever tool made them. With
+neither AI-DLC nor a Kiro spec, work goes under a `default` work item. AI-DLC wins when both are present.
+
+Every tool supports all three kinds of project (tested for each, through its own hook payloads and output):
+
+| Tool | With AI-DLC | Kiro spec, no AI-DLC | Neither |
+| --- | --- | --- | --- |
+| Claude Code | Yes (live) | Yes (live) | Yes |
+| Codex | Yes | Yes | Yes |
+| Gemini CLI | Yes | Yes | Yes |
+| Antigravity CLI | Yes | Yes | Yes |
+| Kiro | Yes (live) | Yes | Yes |
+| Cursor | Yes | Yes | Yes |
+
+"Live" means verified in a real session of that tool; the rest is covered by tests that drive each tool's
+documented hook payloads.
+
+## Team sync (AgentBees Pro)
+
+These commands come with **AgentBees Pro**, a paid build of `bees` with the Pro features added through the
+[extension API](docs/extensions.md) (see [agentbees.ai](https://agentbees.ai)). Without Pro, `bees` explains where to get them.
+
+```bash
+bees login --api <url> --token <token>   # turns sync on for this repo
+bees sync                                # push this machine's changes, pull other machines' work
+bees board                               # the team's work items across repos
+```
+
+Once logged in, hooks download other machines' newest brief and later changes at session start (waiting at
+most 3 seconds, never blocking if the server is down), upload in the background after changes, and upload at
+the end of each turn and session. The handoff marks work from other machines, and warns when the same work is
+open on another machine. Prompt text is withheld unless both the repo (`"syncPromptText": true`) and the org
+allow it. The token lives in `~/.config/bees/credentials.json` (mode 600), never in the repo. Sync uses the
+AgentBees cloud service ([agentbees.ai](https://agentbees.ai)). Exactly what Pro sends and receives is documented
+in [docs/sync-protocol.md](docs/sync-protocol.md), so you can review it.
+
+Each machine is activated the first time it runs `bees login`, and shows under Machines in the dashboard
+with the tools used from it. Name it with `BEES_MACHINE_NAME` (default: the host name). The same work
+continues on any activated machine, in any of the six tools; the handoff says when it is still open on
+another of your machines, by name. A machine deactivated in the dashboard stops syncing but keeps its
+local handoff.
+
+### Overlap warnings: before two branches collide
+
+When a teammate (or you, on another machine) has changed a file recently on another branch, AgentBees says so
+before you commit, not after a painful merge:
+
+- **While the agent works:** the moment Claude Code edits such a file, the agent is told who changed it, on which
+  branch, with which tool and how long ago, and passes it on to you (once per file per session).
+- **At session start, in every tool:** the handoff lists this branch's files that others are also changing.
+- **Before a commit:** `bees overlap --git-hook` adds a pre-commit hook that prints the same list for the staged
+  files. It never blocks the commit.
+- **Any time:** `bees overlap` (this branch's files) or `bees overlap --staged`.
+
+```text
+AgentBees: 1 file(s) on feat/search are also being changed elsewhere. Check with them (or pull their changes) before you commit:
+  src/items.ts
+      Pat on pat-laptop (branch feat/payments, Codex, 30 min ago)
+```
+
+Overlap warnings use team sync (Pro and up). AgentBees cloud works out who changed which files on which branch,
+from the change records your team already syncs (paths, branches, tools and times only, never file contents).
+Changes from the last 14 days count. The pre-commit hook is added with `bees overlap --git-hook`.
+
+## Cloud sessions (Claude Code on the web and other CI-style machines)
+
+A fresh cloud VM has no `bees login`. Set environment variables instead; they take priority over a saved login:
+
+| Variable | Value |
+| --- | --- |
+| `BEES_API` | The AgentBees API URL. Setting it turns sync on for the session |
+| `BEES_TOKEN` | A CLI token from the dashboard (Settings). Leave it unset when a network proxy adds the `Authorization: Bearer` header for the API host, as claude.ai network secrets do: then the token never appears in the session |
+| `BEES_MACHINE_ID` | A fixed id such as `claude-cloud`, so every fresh VM counts as one machine instead of a new one each session |
+| `BEES_MACHINE_NAME` | Optional display name, such as `Claude Code on the web` |
+| `BEES_SYNC=off` | Turns sync off even when `BEES_API` is set |
+
+In Claude Code on the web: put `BEES_API`, `BEES_MACHINE_ID` and `BEES_MACHINE_NAME` in the environment's
+variables, add the token as a **network secret** (Bearer) for the API host rather than as `BEES_TOKEN`, and
+allow that host in the environment's network access. With environment credentials, bees keeps the repo id in
+memory and never writes it into `.bees/config.json`, so the clone stays clean. `bees doctor` shows the
+setting in use.
+
+## How it behaves in Claude Code
+
+| Event | Behaviour |
+| --- | --- |
+| SessionStart | Injects the brief plus every change since (about 2,000 tokens max), warns if another live session holds the work, takes the lock |
+| PostToolUse | Appends one change record for edits, shell commands, sub-agents and MCP tools; skips read-only tools; masks secrets; about 70 ms |
+| PreCompact | Logs the condense; the brief is injected again when the session restarts after it |
+| Stop | Once 25 changes are unbriefed (5 before the first brief), asks the agent once to call `bees_save_handoff` |
+| SessionEnd | Logs the end, releases the lock, rebuilds a brief if none exists |
+
+Hooks never fail the tool call: errors go to `.bees/bees.log` and the hook exits 0.
+
+## How it behaves in Codex
+
+Same as Claude Code, with these differences: file edits are read from `apply_patch` (paths from
+the patch text), plan steps, questions and `spawn_agent` sub-agents are logged, a repeated
+delivery is ignored, and since Codex has no SessionEnd, the next Codex session on the machine
+closes the previous one (logs its end, releases its lock, rebuilds a brief if none exists).
+
+## How it behaves in Gemini CLI
+
+Same core, mapped to Gemini's events: `SessionStart` injects the handoff, `AfterTool` logs
+`write_file` / `replace` edits, `run_shell_command`, todo steps and questions, `AfterAgent` asks for a
+brief with `decision: deny`, and `SessionEnd` closes the session. Gemini has no compact session
+start, so after `PreCompress` the handoff is re-sent once with the next prompt (`BeforeAgent`).
+
+## How it behaves in Antigravity CLI
+
+`SessionStart` injects the handoff as a system message (`injectSteps`), `PostToolUse` logs `write_file` /
+`edit_file` and `run_command` from the `toolCall` object (PascalCase args such as `Path`, `CommandLine`),
+and `Stop` asks for a brief with `decision: "continue"`. agy has no session end or compression event,
+so a new agy conversation closes the previous one, and the handoff is not re-sent after a condense.
+
+## How it behaves in Kiro
+
+Kiro passes a hook's plain stdout to the agent only at `SessionStart` and `UserPromptSubmit`, so the
+handoff is printed as text there, and Kiro IDE (which may skip `SessionStart`) gets it on a chat's first
+prompt. Later prompts carry a one-line reminder when the brief is due. `PostToolUse` reads the written
+path from the result text when Kiro leaves the input empty. `Stop` cannot block in Kiro IDE, so it only
+keeps an automatic brief on disk. Kiro has no session end: the next Kiro session closes the previous one.
+
+## How it behaves in Cursor
+
+`sessionStart` adds the handoff as `additional_context`; `postToolUse` and `postToolUseFailure` log `Write` /
+`Edit` / `StrReplace`, `Shell` and `Task` calls; `stop` cannot block in Cursor, so when the brief is due it sends
+one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
+
+## Known limits (v0.1.8)
+
+- Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
+- AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.
+- Two sessions appending at the same instant are not serialised yet.
+- Codex support is tested against payload shapes documented by AI-DLC's Codex harness, not yet in a live Codex session.
+- Two Codex terminals open on the same repo and machine: the second closes the first in the log.
+- Gemini CLI support is built from its published hook reference, not yet run in a live Gemini CLI; the extension's `hooks/hooks.json` shape is unconfirmed.
+- Antigravity CLI support is built from https://antigravity.google/docs/hooks/, not yet run in a live agy; the docs show two shapes for `SessionStart` / `Stop` handlers and the package follows the example.
+- Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI v3 is not yet run live. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
+- Cursor support follows payloads AI-DLC measured on cursor-agent; not yet run in a live Cursor, and user-level `~/.cursor/hooks.json` is assumed to load alongside the project file.
+- `.mcp.json` and `settings.local.json` hold this machine's absolute path to `bees`; use the plugin to share a setup.
+- Archived conversations stay on the machine they were recorded on; cloud sync (Pro) does not carry them yet. The project knowledge travels through git.
+- Antigravity and Cursor transcript files are read by a format-tolerant parser (their entry shapes are not documented); Kiro conversations hold prompts and final replies, not tool calls.
+
+## Uninstall
+
+Remove the hooks first (`bees init` added them to `.claude/settings.local.json`, `.mcp.json` and, for other tools,
+their own settings), run `bees logout` if you used the cloud, then uninstall with the tool you installed with:
+`rm ~/.local/bin/bees` (install script), `npm uninstall -g @agentbees-cli/bees`, `pipx uninstall agentbees`,
+`brew uninstall bees`, `scoop uninstall bees`, `winget uninstall AgentBees.Bees`, `sdk uninstall bees <version>` or
+`jbang app uninstall bees`. Step by step, file by file:
+[user guide, section 13](docs/guide.md#13-turn-it-off-or-uninstall).
+
+## Contributing
+
+Bug reports, fixes and support for new tool versions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md)
+(commits are signed off under the DCO) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security
+problems privately: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md). What's next:
+[ROADMAP.md](ROADMAP.md). How releases work: [RELEASING.md](RELEASING.md).
+
+## License
+
+bees is **source-available** under the [AgentBees Non-Commercial License](LICENSE). In short:
+
+| Use | Allowed? |
+| --- | --- |
+| Personal projects, study, teaching and research at non-profits, charities, non-commercial open-source work | ✅ Free |
+| Evaluating bees for up to 30 days | ✅ Free |
+| At work, for a business, for paid work, or in a product or service | Needs a commercial license from AgentBees, included with any paid plan ([agentbees.ai](https://agentbees.ai)) |
+| Reselling bees, or building a competing product or service | ❌ |
+
+You may read, modify and share the code for non-commercial purposes, with the license and notices kept. The
+license text is what counts; this table is only a summary.
+
+AgentBees Pro (sync across machines and teammates, the team board, overlap warnings) is a separate, paid product
+built on this core through the [extension API](docs/extensions.md); its code is not in this repository. Anyone
+can build their own extensions the same way.
+
+"AgentBees", "bees" as the name of this tool, and the AgentBees logo are trademarks of AgentBees and are not
+licensed under the AgentBees Non-Commercial License: modified versions must use a different name and logo. See
+[TRADEMARKS.md](TRADEMARKS.md).

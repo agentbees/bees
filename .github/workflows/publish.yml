@@ -1,0 +1,393 @@
+# Publish the bees CLI to npm as "@agentbees-cli/bees" (command: bees).
+#
+#   Release:  bump the "version" in package.json and src/bees.ts (bun run build:plugin), merge, then push a tag:
+#               git tag v0.1.0 && git push origin v0.1.0
+#   Rehearse: Actions → "Publish CLI to npm" → Run workflow (dry run is on by default).
+#
+# Publishes with npm trusted publishing (OIDC) and provenance: npm trusts this workflow, in this repo and the
+# "npm" environment, so no token is stored anywhere. Configure it once on npmjs.com → @agentbees-cli/bees →
+# Settings → Trusted Publisher (GitHub Actions; agentbees / bees / publish.yml / npm; allow npm publish).
+# See docs/RELEASING.md.
+name: Publish CLI to npm
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build and pack, but do not publish"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # create the GitHub release
+  id-token: write # npm trusted publishing (OIDC) and provenance
+
+concurrency:
+  group: publish-cli
+  cancel-in-progress: false
+
+jobs:
+  security:
+    # Publish only from agentbees/bees: in a fork or mirror, a tag or manual run does nothing.
+    # Every other job needs this one, so they skip too.
+    if: github.repository == 'agentbees/bees'
+    uses: ./.github/workflows/security.yml
+
+  publish:
+    needs: security
+    runs-on: ubuntu-latest
+    # Add required reviewers to the "npm" environment in repo settings to approve each release.
+    environment: npm
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Configure git
+        run: |
+          git config --global user.name "AgentBees CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          git config --global init.defaultBranch main
+
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - name: Use an npm that supports trusted publishing
+        run: |
+          npm install -g npm@^11.5.1
+          npm --version
+
+      - name: Check the version
+        id: version
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version (expected v$version)."
+            exit 1
+          fi
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::$name@$version is already on npm; fine for a dry run, bump it before releasing."
+            else
+              echo "::error::$name@$version is already on npm. Bump the version in package.json."
+              exit 1
+            fi
+          fi
+          grep -q "const VERSION = \"$version\"" src/bees.ts || {
+            echo "::error::src/bees.ts VERSION does not match package.json ($version)."
+            exit 1
+          }
+          echo "Releasing $name@$version"
+
+      - name: Test the CLI
+        run: bun test
+
+      - name: Build for Node
+        run: bun run build:npm
+
+      - name: Install the packed package and run it on Node
+        run: |
+          npm pack
+          prefix="$RUNNER_TEMP/bees-prefix"
+          npm install -g --prefix "$prefix" ./agentbees-*.tgz
+          "$prefix/bin/bees" --version
+          repo="$RUNNER_TEMP/bees-repo" && mkdir -p "$repo" && cd "$repo" && git init -q
+          "$prefix/bin/bees" init
+          "$prefix/bin/bees" doctor
+
+      # Does the same OIDC exchange npm does, so a trusted-publisher mismatch shows npm's exact answer.
+      # Prints only the HTTP status and npm's error message, never the token.
+      # Runs on dry runs too: the exchanged token is short-lived and unused, so a rehearsal proves the setup.
+      - name: Check trusted publishing
+        env:
+          PKG: ${{ steps.version.outputs.name }}
+        run: |
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::No GitHub OIDC token available. The workflow needs 'id-token: write' permission."
+            exit 1
+          fi
+          id_token=$(curl -sf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | node -p "JSON.parse(require('fs').readFileSync(0)).value")
+          echo "::add-mask::$id_token"
+          # Show the identity npm will see (claims only, not the signed token).
+          # shellcheck disable=SC2016 # the ${...} below is JavaScript, inside single quotes on purpose
+          echo "$id_token" | cut -d. -f2 | node -e '
+            let b=require("fs").readFileSync(0,"utf8").trim().replace(/-/g,"+").replace(/_/g,"/");
+            const c=JSON.parse(Buffer.from(b,"base64").toString());
+            for (const k of ["repository","repository_owner","workflow_ref","environment","ref","event_name"]) console.log(`  ${k}: ${c[k]}`);'
+          # Same encoding npm uses (npa escapedName): "@scope%2fname", with the "@" left as is.
+          escaped=$(node -p "process.env.PKG.replace('/', '%2f')")
+          body="$RUNNER_TEMP/oidc-exchange.json"
+          status=$(curl -s -o "$body" -w '%{http_code}' -X POST -H "Authorization: Bearer $id_token" \
+            "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/$escaped")
+          if [ "$status" = "201" ] || [ "$status" = "200" ]; then
+            echo "npm accepted this workflow as a trusted publisher (HTTP $status)."
+            rm -f "$body"
+          else
+            msg=$(node -e 'try{const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(j.message||j.error||JSON.stringify(j))}catch{console.log(require("fs").readFileSync(process.argv[1],"utf8").slice(0,500))}' "$body")
+            rm -f "$body"
+            echo "::error::npm refused trusted publishing (HTTP $status): $msg"
+            echo "Check npmjs.com → $PKG → Settings → Trusted Publisher matches the identity printed above."
+            exit 1
+          fi
+
+      - name: Publish to npm
+        if: env.DRY_RUN != 'true'
+        # No token: trusted publishing only. Provenance links the package to this commit and workflow.
+        run: npm publish --access public --ignore-scripts --provenance --loglevel verbose
+
+      - name: Dry run summary
+        if: env.DRY_RUN == 'true'
+        run: npm publish --dry-run --access public --ignore-scripts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: agentbees-*.tgz
+          if-no-files-found: error
+
+  # Standalone binaries (no Node needed) and the Python wheels that carry them.
+  binaries:
+    needs: security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version."
+            exit 1
+          fi
+      - name: Build binaries for every platform
+        run: bun scripts/build-binaries.ts
+      - name: Build the Python wheels
+        run: python3 scripts/build_wheels.py
+      - name: Build the SDKMAN! packages
+        run: python3 scripts/sdkman_zips.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: |
+            dist/bin/
+            dist/wheels/
+            dist/sdkman/
+          if-no-files-found: error
+
+  # Each binary and wheel must install and run on its own platform before anything is published.
+  verify:
+    needs: binaries
+    name: Verify (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, os: ubuntu-latest, wheel: manylinux_2_17_x86_64 }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, wheel: manylinux_2_17_aarch64 }
+          - { platform: darwin-arm64, os: macos-latest, wheel: macosx_11_0_arm64 }
+          - { platform: darwin-x64, os: macos-15-intel, wheel: macosx_10_15_x86_64 }
+          - { platform: windows-x64, os: windows-latest, wheel: win_amd64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: dist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Configure git
+        run: |
+          git config --global user.name "AgentBees CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          git config --global init.defaultBranch main
+      - name: Run the standalone binary
+        run: |
+          exe="dist/bin/bees-${{ matrix.platform }}"; [ "${{ matrix.platform }}" = windows-x64 ] && exe="$exe.exe"
+          chmod +x "$exe"
+          "$exe" --version
+      - name: Install the wheel and set up a repository with it
+        run: |
+          python -m venv venv
+          if [ -d venv/Scripts ]; then bin=venv/Scripts; else bin=venv/bin; fi
+          "$bin/python" -m pip install --no-index dist/wheels/*-${{ matrix.wheel }}*.whl
+          "$bin/bees" --version
+          "$bin/python" -m agentbees --version
+          mkdir repo && cd repo && git init -q
+          "../$bin/bees" init
+          "../$bin/bees" doctor
+
+  pypi:
+    needs: [verify, publish]
+    if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
+    runs-on: ubuntu-latest
+    # Add required reviewers to the "pypi" environment to approve each release.
+    environment: pypi
+    permissions:
+      id-token: write # PyPI trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: dist
+      # Pinned to the commit of v1.14.3: a publishing action runs with the right to release this package.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/wheels/
+
+  release:
+    needs: [publish, pypi]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes=$(printf '%s\n' \
+            "Install with npm: \`npm install -g @agentbees-cli/bees@$version\`" \
+            "Install with pip: \`pipx install agentbees==$version\` (or \`pip install agentbees==$version\`)" \
+            "Or with one command: \`curl -fsSL https://agentbees.ai/install.sh | sh\` (macOS, Linux)" \
+            "Or download the standalone binary for your platform below (check it against SHA256SUMS)." \
+            "" "Changes: see CHANGELOG.md.")
+          gh release create "$GITHUB_REF_NAME" artifacts/npm-package/*.tgz artifacts/binaries/bin/* artifacts/binaries/wheels/*.whl artifacts/binaries/sdkman/*.zip \
+            --title "AgentBees $version" --notes "$notes" --verify-tag
+
+  # Homebrew and Scoop read straight from this repository: Formula/bees.rb (brew tap agentbees/bees <this repo>)
+  # and bucket/bees.json (scoop bucket add agentbees <this repo>). Regenerate both for the new version and commit
+  # them to main. If main only accepts pull requests, open one instead.
+  package-managers:
+    needs: [release]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: ${{ runner.temp }}/binaries
+      - name: Update Formula/bees.rb and bucket/bees.json on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMS: ${{ runner.temp }}/binaries/bin/SHA256SUMS
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 scripts/homebrew_formula.py "$version" "$SUMS" Formula/bees.rb
+          python3 scripts/windows_manifests.py "$version" "$SUMS" "$RUNNER_TEMP/win"
+          mkdir -p bucket && cp "$RUNNER_TEMP/win/scoop/bees.json" bucket/bees.json
+          git add Formula/bees.rb bucket/bees.json
+          if git diff --cached --quiet; then echo "Already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Homebrew and Scoop: bees $version"
+          if git push origin HEAD:main; then exit 0; fi
+          echo "::notice::main didn't accept a direct push, so opening a pull request instead."
+          branch="release/package-managers-$version"
+          git push --force origin "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "Homebrew and Scoop: bees $version" \
+            --body "Updates Formula/bees.rb and bucket/bees.json for $GITHUB_REF_NAME. Merge it so \`brew upgrade bees\` and \`scoop update bees\` get the new version."
+
+  # Open a pull request in microsoft/winget-pkgs for the new version, with Microsoft's wingetcreate.
+  # The very first version is submitted by hand (RELEASING.md); this updates it from then on.
+  # Needs the WINGET_TOKEN secret: a classic token with the public_repo scope (wingetcreate forks winget-pkgs).
+  winget:
+    needs: [release]
+    if: github.ref_type == 'tag'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check the token and that the package exists in winget
+        id: check
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not $env:WINGET_TOKEN) {
+            "::warning::WINGET_TOKEN is not set, so no winget update was submitted. See RELEASING.md."
+            "ok=false" >> $env:GITHUB_OUTPUT; exit 0
+          }
+          gh api repos/microsoft/winget-pkgs/contents/manifests/a/AgentBees/Bees --silent 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            "::warning::AgentBees.Bees is not in winget yet: submit the first version by hand (RELEASING.md)."
+            "ok=false" >> $env:GITHUB_OUTPUT; exit 0
+          }
+          "ok=true" >> $env:GITHUB_OUTPUT
+      - name: Submit the update
+        if: steps.check.outputs.ok == 'true'
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $version = "$env:GITHUB_REF_NAME".TrimStart('v')
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe update AgentBees.Bees --version $version `
+            --urls "https://github.com/agentbees/bees/releases/download/v$version/bees-windows-x64.exe" `
+            --submit --token $env:WINGET_TOKEN
+
+  # Publish the new version to SDKMAN! with its vendor API: one release per platform, then make it the default
+  # and announce it. Needs the SDKMAN_CONSUMER_KEY and SDKMAN_CONSUMER_TOKEN secrets from SDKMAN! (RELEASING.md).
+  sdkman:
+    needs: [release]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: artifacts/binaries
+      - name: Release, set default and announce
+        env:
+          KEY: ${{ secrets.SDKMAN_CONSUMER_KEY }}
+          TOKEN: ${{ secrets.SDKMAN_CONSUMER_TOKEN }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$TOKEN" ]; then
+            echo "::warning::SDKMAN_CONSUMER_KEY or SDKMAN_CONSUMER_TOKEN is not set, so nothing was published to SDKMAN!. See RELEASING.md."
+            exit 0
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          base="https://github.com/agentbees/bees/releases/download/$GITHUB_REF_NAME"
+          api() { curl -sS --fail-with-body -X "$1" "https://vendors.sdkman.io/$2" \
+            -H "Consumer-Key: $KEY" -H "Consumer-Token: $TOKEN" \
+            -H "Content-Type: application/json" -H "Accept: application/json" -d "$3"; echo; }
+          for pair in darwin-arm64:DARWIN_ARM64 darwin-x64:DARWIN_X64 linux-x64:LINUX_64 linux-arm64:LINUX_ARM64; do
+            platform="${pair%%:*}"; sdk="${pair##*:}"
+            zip="bees-$version-$platform.zip"
+            sum=$(sha256sum "artifacts/binaries/sdkman/$zip" | cut -d' ' -f1)
+            api POST release "{\"candidate\":\"bees\",\"version\":\"$version\",\"platform\":\"$sdk\",\"url\":\"$base/$zip\",\"checksums\":{\"SHA-256\":\"$sum\"}}"
+          done
+          api PUT default "{\"candidate\":\"bees\",\"version\":\"$version\"}"
+          api POST announce/struct "{\"candidate\":\"bees\",\"version\":\"$version\",\"url\":\"https://github.com/agentbees/bees/releases/tag/$GITHUB_REF_NAME\"}"

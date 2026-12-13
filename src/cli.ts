@@ -1,0 +1,481 @@
+import { appendFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { repoRoot } from "./aidlc.ts";
+import { type AgyHookInput, handleAgyHook } from "./antigravity.ts";
+import { type ClaudeHookInput, handleClaudeHook } from "./claude.ts";
+import { type CodexHookInput, handleCodexHook } from "./codex.ts";
+import { type CursorHookInput, handleCursorHook } from "./cursor.ts";
+import { type GeminiHookInput, handleGeminiHook } from "./gemini.ts";
+import { handleKiroHook, type KiroHookInput } from "./kiro.ts";
+import { buildContext, handoff, loadConfig, openStore, rebuildBrief, statusText } from "./handoff.ts";
+import { beesLaunch, doctor, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
+import { serve, transcriptText } from "./mcp.ts";
+import { asCategory, knowledgeText, remember, rememberFromBrief } from "./knowledge.ts";
+import { formatHits, search } from "./search.ts";
+import { captureFromHook } from "./transcript.ts";
+import { startUi } from "./ui.ts";
+import {
+  type CommandContext,
+  doctorLines,
+  extensionCommand,
+  extensionHelp,
+  extensions,
+  type HookContext,
+  runAfterHook,
+  runBeforeHook,
+  statusLines,
+} from "./extensions.ts";
+import type { BriefSections } from "./store.ts";
+import { ensureDir, now, readJson, writeJsonAtomic } from "./util.ts";
+import { beesOn, globalSettingsPath, ignoreForAutoEnable, loadGlobal, saveGlobal } from "./global.ts";
+import type { GlobalTool } from "./init.ts";
+
+export const VERSION = "0.1.8";
+
+const CORE_HELP = `bees ${VERSION}: local session handoff between AI coding tools (AgentBees)
+
+Usage:
+  bees init [--codex] [--gemini] [--agy] [--kiro] [--cursor] [--no-claude] [--no-mcp]
+                                        Set up AgentBees in this repo (Claude Code hooks + MCP server);
+                                        --codex / --gemini / --agy also install that tool's hooks and
+                                        MCP server for your user (~/.codex, ~/.gemini, ~/.gemini/config);
+                                        --kiro adds .kiro/hooks/agentbees.json and ~/.kiro MCP;
+                                        --cursor installs ~/.cursor/hooks.json and mcp.json entries
+  bees init --global [--auto-enable] [--only claude,codex,...] [--no-mcp]
+                                        Set up every installed coding tool once for your user (Claude Code
+                                        hooks in ~/.claude/settings.json, plus Codex, Gemini CLI, Antigravity,
+                                        Cursor, Kiro MCP). Repos stay off until turned on; --auto-enable turns
+                                        on every git repo automatically the first time a tool runs there
+  bees init --workspace [--name <name>] Make this folder a workspace: repos inside it share one handoff
+  bees auto-enable on|off|status|ignore [<path>]
+                                        Turn auto-enable on or off for every git repo, or leave one out
+  bees status                           Show the work item, stage, changes since the brief, lock
+  bees context [--tool <tool>] [--full] Print the handoff a new session would receive (--full: no size limit)
+  bees handoff <tool> [--rebuild]       Prepare to continue in another tool
+                                        (claude-code, codex, kiro, cursor, gemini-cli, antigravity)
+  bees brief --rebuild                  Write a brief from AI-DLC state and the change log
+  bees brief --save                     Write a brief from JSON on stdin
+                                        {"where","decisions","rejected","questions","next"}
+  bees search <words>                   Search project knowledge, every archived conversation and the change log
+  bees transcripts [<session>]          List archived conversations, or print one in full (--from N --limit N)
+  bees remember <category> "<fact>"     Keep a lasting fact (decision, rejected, architecture, convention,
+                                        gotcha, fact, question) for every later session in any tool
+  bees knowledge                        Print the project knowledge (.bees/knowledge/KNOWLEDGE.md)
+  bees ui [--port N] [--open]           Local dashboard: events from every tool, briefs, conversations,
+                                        knowledge, search (127.0.0.1 only, read-only)
+  bees config [prompt-sharing on|off]   Show this repo's settings, or set whether prompt text is shared (Pro sync)
+  bees doctor                           Check hooks, MCP registration and change-log integrity
+  bees hook claude|codex|gemini|agy|kiro|cursor <Event>
+                                        Hook entry point (reads the event on stdin); --user / --plugin:
+                                        only where AgentBees is on, and not where closer hooks exist
+  bees mcp [--tool <tool>] [--plugin]   Run the local MCP server on stdio; --plugin: tools act only in
+                                        repos set up with bees init
+`;
+
+async function readStdin(): Promise<string> {
+  if (process.stdin.isTTY) return "";
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function flag(args: string[], name: string): string | undefined {
+  const at = args.indexOf(name);
+  return at >= 0 ? args[at + 1] : undefined;
+}
+
+function logError(root: string, error: unknown): void {
+  try {
+    ensureDir(join(root, ".bees"));
+    appendFileSync(join(root, ".bees", "bees.log"), `${now()} ${(error as Error)?.stack ?? String(error)}\n`);
+  } catch {
+    /* never fail a hook because logging failed */
+  }
+}
+
+/** Hook tool argument → tool id stored in records. */
+const TOOL_IDS: Record<string, string> = {
+  claude: "claude-code",
+  codex: "codex",
+  gemini: "gemini-cli",
+  agy: "antigravity",
+  kiro: "kiro",
+  cursor: "cursor",
+};
+/** Events where the next agent's handoff is built (extensions download other machines' work first). */
+const START_EVENTS = new Set([
+  "claude:SessionStart",
+  "codex:SessionStart",
+  "gemini:SessionStart",
+  "agy:SessionStart",
+  "kiro:SessionStart",
+  "kiro:UserPromptSubmit",
+  "cursor:sessionStart",
+]);
+/** End of a turn or session. */
+const END_EVENTS = new Set([
+  "claude:Stop",
+  "claude:SessionEnd",
+  "codex:Stop",
+  "gemini:AfterAgent",
+  "gemini:SessionEnd",
+  "agy:Stop",
+  "kiro:Stop",
+  "cursor:stop",
+  "cursor:sessionEnd",
+]);
+const SESSION_END_EVENTS = new Set(["claude:SessionEnd", "gemini:SessionEnd", "cursor:sessionEnd"]);
+const PROMPT_EVENTS = new Set(["UserPromptSubmit", "BeforeAgent", "beforeSubmitPrompt"]);
+/** Events that add changes. */
+const CHANGE_EVENTS = new Set(["PostToolUse", "AfterTool", "postToolUse", "postToolUseFailure"]);
+
+/** What an event means, across tools. */
+function phaseOf(tool: string, event: string): HookContext["phase"] {
+  const key = `${tool}:${event}`;
+  if (START_EVENTS.has(key)) return "start";
+  if (SESSION_END_EVENTS.has(key)) return "session-end";
+  if (END_EVENTS.has(key)) return "turn-end";
+  if (PROMPT_EVENTS.has(event)) return "prompt";
+  if (CHANGE_EVENTS.has(event)) return "change";
+  return "other";
+}
+
+/** Commands AgentBees Pro adds; without it they explain where to get it. */
+const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap"]);
+
+function help(): string {
+  const more = extensionHelp();
+  return more
+    ? `${CORE_HELP}${more}`
+    : `${CORE_HELP}\nAgentBees Pro adds: bees login, sync, board, overlap (several machines and teammates). https://agentbees.ai\n`;
+}
+
+function commandContext(): CommandContext {
+  return {
+    version: VERSION,
+    root: () => repoRoot(),
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
+  };
+}
+
+function hookRootFor(tool: string, input: Record<string, unknown>): string {
+  if (tool === "codex") return repoRoot(process.cwd());
+  if (tool === "agy") return repoRoot((input.workspacePaths as string[] | undefined)?.[0] ?? (input.cwd as string | undefined));
+  if (tool === "cursor") return repoRoot((input.workspace_roots as string[] | undefined)?.[0] ?? (input.cwd as string | undefined));
+  return repoRoot(input.cwd as string | undefined);
+}
+
+function sessionOf(input: Record<string, unknown>): string {
+  return String(input.session_id ?? input.conversation_id ?? input.conversationId ?? "").slice(0, 64);
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const [command, ...args] = argv;
+  switch (command) {
+    case undefined:
+    case "help":
+    case "--help":
+    case "-h":
+      process.stdout.write(help());
+      return 0;
+    case "--version":
+    case "version":
+      process.stdout.write(`${VERSION}\n`);
+      return 0;
+
+    case "hook": {
+      // Hooks must never break the coding tool: always exit 0, log problems to .bees/bees.log.
+      const [tool, event] = args;
+      const raw = await readStdin();
+      let input: ClaudeHookInput = {};
+      try {
+        input = raw.trim() ? (JSON.parse(raw) as ClaudeHookInput) : {};
+      } catch {
+        input = {};
+      }
+      try {
+        if (!event) return 0;
+        const hookRoot = hookRootFor(tool!, input as Record<string, unknown>);
+        if (args.includes("--plugin") || args.includes("--user")) {
+          // Plugin hooks and user-level hooks (bees init --global) fire in every project: act only where AgentBees
+          // is on, and stand aside for hooks closer to the project. Project hooks (bees init) win over user hooks,
+          // which win over the plugin, so each event is recorded once.
+          if (!beesOn(hookRoot) || projectHasBeesHooks(hookRoot)) return 0;
+          if (args.includes("--plugin")) {
+            if (userHasBeesHooks()) return 0;
+            if (event === "SessionStart") writeJsonAtomic(pluginMarkerPath(hookRoot), { lastSeen: now() });
+          }
+        }
+        const session = sessionOf(input as Record<string, unknown>);
+        const ctx: HookContext = { tool: tool!, event, phase: phaseOf(tool!, event), root: hookRoot, session, toolId: TOOL_IDS[tool!] ?? tool!, input: input as Record<string, unknown> };
+        // Extensions (AgentBees Pro: download other machines' work) run first, briefly, never blocking the tool.
+        if (extensions().length) await runBeforeHook(ctx);
+        const out =
+          tool === "claude"
+            ? handleClaudeHook(event, input)
+            : tool === "codex"
+              ? handleCodexHook(event, input as CodexHookInput, raw)
+              : tool === "gemini"
+                ? handleGeminiHook(event, input as GeminiHookInput)
+                : tool === "agy"
+                  ? handleAgyHook(event, input as AgyHookInput)
+                  : tool === "kiro"
+                    ? handleKiroHook(event, input as KiroHookInput)
+                    : tool === "cursor"
+                      ? handleCursorHook(event, input as CursorHookInput)
+                      : undefined;
+        if (out) process.stdout.write(`${out}\n`);
+        // Keep the full conversation (after the hook's own output, so the tool is never kept waiting on it).
+        if (loadConfig(hookRoot).archiveTranscripts && existsSync(join(hookRoot, ".bees", "config.json"))) {
+          try {
+            captureFromHook(hookRoot, tool!, TOOL_IDS[tool!] ?? tool!, session, event, input as Record<string, unknown>);
+          } catch (error) {
+            logError(hookRoot, error);
+          }
+        }
+        if (extensions().length) await runAfterHook(ctx);
+      } catch (error) {
+        logError(repoRoot(tool === "codex" ? process.cwd() : input.cwd), error);
+      }
+      return 0;
+    }
+
+    case "init": {
+      if (args.includes("--global")) {
+        const only = flag(args, "--only")?.split(",").map((t) => t.trim()).filter(Boolean) as GlobalTool[] | undefined;
+        const report = initGlobal({ claude: !args.includes("--no-claude"), mcp: !args.includes("--no-mcp"), only });
+        if (args.includes("--auto-enable")) {
+          saveGlobal({ autoEnable: true });
+          report.lines.push(`auto-enable is on (${globalSettingsPath()}): every git repo turns on the first time a coding tool runs there`);
+        }
+        process.stdout.write(`AgentBees set up for your user\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
+        process.stdout.write(
+          loadGlobal().autoEnable
+            ? "Next: open any coding tool in a git repo. Leave one out with `bees auto-enable ignore` there.\n"
+            : "Next: run `bees init` in each repo where you want handoff (or `bees auto-enable on` for all of them).\n",
+        );
+        return 0;
+      }
+      if (args.includes("--workspace")) {
+        const dir = process.cwd();
+        const report = initWorkspace(dir, flag(args, "--name"));
+        process.stdout.write(`AgentBees workspace in ${dir}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
+        process.stdout.write("Next: open any coding tool in a repository inside this folder. They all share one handoff.\n");
+        return 0;
+      }
+      const root = repoRoot();
+      const report = initRepo(root, {
+        claude: !args.includes("--no-claude"),
+        mcp: !args.includes("--no-mcp"),
+        codex: args.includes("--codex"),
+        gemini: args.includes("--gemini"),
+        agy: args.includes("--agy"),
+        kiro: args.includes("--kiro"),
+        cursor: args.includes("--cursor"),
+      });
+      process.stdout.write(`AgentBees set up in ${root}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
+      process.stdout.write("Next: open any supported coding tool here. The handoff loads at session start.\n");
+      return 0;
+    }
+
+    case "auto-enable": {
+      const sub = args[0] ?? "status";
+      if (sub === "on" || sub === "off") {
+        saveGlobal({ autoEnable: sub === "on" });
+        process.stdout.write(
+          sub === "on"
+            ? "Auto-enable is on: every git repo turns on the first time a coding tool runs there (tools need hooks for your user: bees init --global).\n"
+            : "Auto-enable is off: repos already turned on stay on; others need bees init.\n",
+        );
+        return 0;
+      }
+      if (sub === "ignore") {
+        const path = args[1] ? args[1] : repoRoot();
+        const settings = ignoreForAutoEnable(path);
+        process.stdout.write(`Auto-enable will leave ${path} alone (${settings.autoEnableIgnore?.length ?? 0} ignored). A .bees folder already there stays; delete it to turn AgentBees off.\n`);
+        return 0;
+      }
+      const settings = loadGlobal();
+      process.stdout.write(
+        `Auto-enable: ${settings.autoEnable ? "on" : "off"} (${globalSettingsPath()})\n` +
+          (settings.autoEnableIgnore?.length ? `Left alone:\n${settings.autoEnableIgnore.map((p) => `  ${p}`).join("\n")}\n` : ""),
+      );
+      return 0;
+    }
+
+    case "status": {
+      const root = repoRoot();
+      const where = readJson<{ workspace?: boolean; repoKey?: string }>(join(root, ".bees", "config.json"), {});
+      if (where.workspace) process.stdout.write(`workspace: ${root} (shared by the repositories inside it)\n`);
+      process.stdout.write(`${statusText(root)}\n`);
+      for (const line of statusLines(root)) process.stdout.write(`${line}\n`);
+      return 0;
+    }
+
+    case "context": {
+      const root = repoRoot();
+      const { store, state } = openStore(root);
+      const text = buildContext(store, state, {
+        tool: flag(args, "--tool") ?? "cli",
+        session: "cli",
+        budget: args.includes("--full") ? Number.POSITIVE_INFINITY : loadConfig(root).contextBudgetChars,
+      });
+      process.stdout.write(`${text}\n`);
+      return 0;
+    }
+
+    case "handoff": {
+      const target = args.find((a) => !a.startsWith("--"));
+      if (!target) {
+        process.stderr.write("Usage: bees handoff <tool> [--rebuild]\n");
+        return 1;
+      }
+      const result = handoff(repoRoot(), target, { rebuild: args.includes("--rebuild") });
+      (result.ok ? process.stdout : process.stderr).write(`${result.message}\n`);
+      return result.ok ? 0 : 2;
+    }
+
+    case "brief": {
+      const root = repoRoot();
+      const { store, state } = openStore(root);
+      if (args.includes("--rebuild")) {
+        const brief = rebuildBrief(store, state, { tool: "bees", session: "cli" });
+        process.stdout.write(`Brief rebuilt at ${store.briefPath} (covers ${brief.meta.covers_seq} changes)\n`);
+        return 0;
+      }
+      if (args.includes("--save")) {
+        let sections: BriefSections;
+        try {
+          sections = JSON.parse(await readStdin()) as BriefSections;
+        } catch {
+          process.stderr.write("bees brief --save expects JSON on stdin\n");
+          return 1;
+        }
+        if (!sections.where || !sections.next) {
+          process.stderr.write("'where' and 'next' are required\n");
+          return 1;
+        }
+        const by = { tool: flag(args, "--tool") ?? "claude-code", session: flag(args, "--session") ?? "cli" };
+        const brief = store.saveBrief(sections, { ...by, source: "agent", stage: state.stageSlug });
+        const kept = rememberFromBrief(root, sections, by);
+        process.stdout.write(`Brief saved (covers ${brief.meta.covers_seq} changes)${kept ? `; ${kept} new facts in the project knowledge` : ""}\n`);
+        return 0;
+      }
+      process.stderr.write("Usage: bees brief --rebuild | --save\n");
+      return 1;
+    }
+
+    case "search": {
+      const query = args.filter((a) => !a.startsWith("--")).join(" ");
+      if (!query) {
+        process.stderr.write("Usage: bees search <words>\n");
+        return 1;
+      }
+      process.stdout.write(`${formatHits(query, search(repoRoot(), query, Number(flag(args, "--limit")) || 20))}\n`);
+      return 0;
+    }
+
+    case "transcripts": {
+      // bees transcripts            list archived conversations
+      // bees transcripts <session>  print one (--from N, --limit N)
+      const root = repoRoot();
+      const session = args[0] && !args[0].startsWith("--") ? args[0] : undefined;
+      const from = flag(args, "--from");
+      const limit = flag(args, "--limit");
+      process.stdout.write(
+        `${transcriptText(root, "cli", session ? { session, ...(from ? { from: Number(from) } : {}), limit: Number(limit) || 100000 } : { list: true })}\n`,
+      );
+      return 0;
+    }
+
+    case "remember": {
+      // bees remember <category> "<fact>" ["<detail>"]
+      const [category, title, text] = args;
+      if (!category || !title) {
+        process.stderr.write("Usage: bees remember <decision|rejected|architecture|convention|gotcha|fact|question> \"<fact>\" [\"<detail>\"]\n");
+        return 1;
+      }
+      const entry = remember(repoRoot(), { category: asCategory(category), title, text }, { tool: "bees", session: "cli", source: "cli" });
+      process.stdout.write(entry ? `Kept as ${entry.category}: ${entry.title}\n` : "Already in the project knowledge.\n");
+      return 0;
+    }
+
+    case "knowledge":
+      process.stdout.write(knowledgeText(repoRoot()));
+      return 0;
+
+    case "ui": {
+      // A local, read-only dashboard; runs until Ctrl-C.
+      const root = repoRoot();
+      const ui = await startUi(root, { port: Number(flag(args, "--port")) || 0 });
+      process.stdout.write(`AgentBees local dashboard for ${root}\n  ${ui.url}\n(local only, read-only; the link includes a one-time access token. Ctrl-C to stop.)\n`);
+      if (args.includes("--open")) {
+        const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+        try {
+          (await import("node:child_process")).spawn(opener, [ui.url], { detached: true, stdio: "ignore" }).unref();
+        } catch {
+          /* print-only is fine */
+        }
+      }
+      await new Promise<void>((resolve) => {
+        process.once("SIGINT", resolve);
+        process.once("SIGTERM", resolve);
+      });
+      await ui.close();
+      return 0;
+    }
+
+    case "doctor": {
+      const root = repoRoot();
+      const result = doctor(root);
+      const more = doctorLines(root);
+      process.stdout.write(`${[...result.lines, ...more].join("\n")}\n`);
+      return result.ok && !more.some((l) => l.startsWith("FAIL")) ? 0 : 1;
+    }
+
+    case "config": {
+      const root = repoRoot();
+      if (!existsSync(join(root, ".bees", "config.json"))) {
+        process.stderr.write("AgentBees is not set up in this repo. Run: bees init\n");
+        return 1;
+      }
+      const [setting, value] = args;
+      if (setting === "prompt-sharing" && (value === "on" || value === "off")) {
+        writeJsonAtomic(join(root, ".bees", "config.json"), { ...readJson<Record<string, unknown>>(join(root, ".bees", "config.json"), {}), syncPromptText: value === "on" });
+        process.stdout.write(
+          value === "on"
+            ? "Prompt text will sync for this repo, where your organization also allows it (Organization page, Business and up).\nCommit .bees/config.json so teammates get the same setting.\n"
+            : "Prompt text stays on this machine for this repo; other machines see that a prompt was sent, not what it said.\n",
+        );
+        return 0;
+      }
+      if (setting === undefined) {
+        const config = loadConfig(root);
+        process.stdout.write(`prompt-sharing  ${config.syncPromptText ? "on" : "off"}\n${statusLines(root).map((l) => `${l}\n`).join("")}`);
+        return 0;
+      }
+      process.stderr.write("Usage: bees config [prompt-sharing on|off]\n");
+      return 1;
+    }
+
+    case "mcp":
+      await serve({ root: repoRoot(), tool: flag(args, "--tool") ?? "claude-code", session: "mcp", plugin: args.includes("--plugin"), version: VERSION });
+      return 0;
+
+    default:
+      {
+        const ext = extensionCommand(command);
+        if (ext) return await ext.run(args, commandContext());
+        if (PRO_COMMANDS.has(command)) {
+          process.stderr.write(
+            `bees ${command} is part of AgentBees Pro (sync across machines and teammates, team board, overlap warnings).\n` +
+              "The free bees core works on one machine. Get AgentBees Pro: https://agentbees.ai\n",
+          );
+          return 2;
+        }
+      }
+      process.stderr.write(`Unknown command: ${command}\n\n${help()}`);
+      return 1;
+  }
+}

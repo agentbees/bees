@@ -1,0 +1,288 @@
+# Tests and builds on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      # The hooks shell out to git, so give the runner an identity for the test repos.
+      - name: Configure git
+        shell: bash
+        run: |
+          git config --global user.name "bees CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          git config --global init.defaultBranch main
+
+      - name: Tests
+        run: bun test
+
+      # The npm package must run on plain Node, not only on Bun.
+      - name: Build the npm package and run it on Node
+        shell: bash
+        run: |
+          bun run build:npm
+          node dist/bees.js --version
+          npm pack --dry-run
+
+      # The Claude plugin ships its own copy of the CLI: it must match the source.
+      - name: Claude plugin bundles the current CLI
+        if: runner.os != 'Windows'
+        run: |
+          bun run build:plugin
+          git diff --exit-code -- plugins || {
+            echo "::error::plugins/ is out of date. Run: bun run build:plugin, then commit."
+            exit 1
+          }
+
+  # The standalone binary and the pip package must build and run (full platform checks run at release).
+  binary:
+    name: Binary and pip package (linux-x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build, install with pip, run
+        run: |
+          git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
+          bun scripts/build-binaries.ts linux-x64
+          dist/bin/bees-linux-x64 --version
+          python3 scripts/build_wheels.py linux-x64
+          python3 -m venv venv && venv/bin/pip install --no-index dist/wheels/*.whl
+          venv/bin/bees --version
+          mkdir repo && cd repo && git init -q && ../venv/bin/bees init && grep -q "venv/bin/bees hook claude" .claude/settings.local.json
+
+  # The Homebrew formula, installed and tested by real brew from a local tap (binaries served from disk).
+  homebrew:
+    name: Homebrew formula (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - name: Put Homebrew on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Build binaries and the formula
+        run: |
+          bun scripts/build-binaries.ts darwin-arm64 darwin-x64 linux-arm64 linux-x64
+          version=$(node -p "require('./package.json').version")
+          brew tap-new agentbees/ci --no-git
+          tap="$(brew --repository)/Library/Taps/agentbees/homebrew-ci"
+          python3 scripts/homebrew_formula.py "$version" dist/bin/SHA256SUMS "$tap/Formula/bees.rb" --base-url "file://$PWD/dist/bin"
+      - name: brew style
+        run: brew style agentbees/ci/bees
+      - name: brew install and brew test
+        run: |
+          git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
+          brew install agentbees/ci/bees
+          bees --version
+          brew test agentbees/ci/bees
+      - name: brew audit (information only)
+        continue-on-error: true
+        run: brew audit --strict --formula agentbees/ci/bees
+
+  # Windows packages: a real Scoop install from the generated manifest (binary served from this runner),
+  # and winget's own manifest validation.
+  windows-packages:
+    name: Scoop and winget manifests (windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the binary and the manifests
+        run: |
+          bun scripts/build-binaries.ts windows-x64
+          $version = node -p "require('./package.json').version"
+          "BEES_VERSION=$version" >> $env:GITHUB_ENV
+          python scripts/windows_manifests.py $version dist/bin/SHA256SUMS out --base-url http://127.0.0.1:8765
+          Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','dist/bin' -WindowStyle Hidden
+      - name: Install Scoop
+        run: |
+          iex "& {$(irm get.scoop.sh)} -RunAsAdmin"
+          "$env:USERPROFILE\scoop\shims" >> $env:GITHUB_PATH
+      - name: scoop install, bees init, scoop uninstall
+        run: |
+          git config --global user.name "bees CI"; git config --global user.email "ci@users.noreply.github.com"
+          scoop install .\out\scoop\bees.json
+          bees --version
+          New-Item -ItemType Directory repo | Out-Null; Set-Location repo; git init -q
+          bees init
+          $s = Get-Content .claude\settings.local.json -Raw
+          ($s -split "`n" | Select-String 'hook claude' | Select-Object -First 1).Line
+          # Hooks must call Scoop's version-free "current" folder, so they survive `scoop update bees`.
+          if (-not ($s.Contains('current') -and $s.Contains('hook claude'))) { throw "hooks don't point at scoop's current folder" }
+          Set-Location ..; scoop uninstall bees
+      - name: winget validate (information only)
+        continue-on-error: true
+        run: winget validate --manifest "out\winget\manifests\a\AgentBees\Bees\$env:BEES_VERSION"
+
+  # Java installs: the JBang launcher run with plain Java (as JBang does) against binaries served from this
+  # runner, and an SDKMAN! package unpacked the way SDKMAN! lays it out.
+  java:
+    name: JBang launcher and SDKMAN! package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: macos-latest
+            platform: darwin-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build the binary and the SDKMAN! package
+        run: |
+          bun scripts/build-binaries.ts ${{ matrix.platform }}
+          python3 scripts/sdkman_zips.py ${{ matrix.platform }}
+          git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
+      - name: JBang launcher (download, checksum, init, hook)
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/bin >/dev/null 2>&1 &
+          sleep 1
+          export BEES_DOWNLOAD_BASE=http://127.0.0.1:8766
+          java -Duser.home="$RUNNER_TEMP/home" jbang/Bees.java --version
+          mkdir "$RUNNER_TEMP/jrepo" && cd "$RUNNER_TEMP/jrepo" && git init -q
+          java -Duser.home="$RUNNER_TEMP/home" "$GITHUB_WORKSPACE/jbang/Bees.java" init
+          grep -q "$RUNNER_TEMP/home/.agentbees/bin/bees hook claude" .claude/settings.local.json
+          echo '{"session_id":"ci","cwd":"'"$PWD"'","source":"startup"}' | "$RUNNER_TEMP/home/.agentbees/bin/bees" hook claude SessionStart | grep -q hookSpecificOutput
+      - name: SDKMAN! package (unpack, init through current/, hook)
+        run: |
+          version=$(node -p "require('./package.json').version")
+          export SDKMAN_DIR="$RUNNER_TEMP/sdkman" SDKMAN_CANDIDATES_DIR="$RUNNER_TEMP/sdkman/candidates"
+          mkdir -p "$SDKMAN_CANDIDATES_DIR/bees" && cd "$SDKMAN_CANDIDATES_DIR/bees"
+          unzip -q "$GITHUB_WORKSPACE/dist/sdkman/bees-$version-${{ matrix.platform }}.zip"
+          mv "bees-$version" "$version" && ln -s "$version" current
+          export PATH="$SDKMAN_CANDIDATES_DIR/bees/current/bin:$PATH"
+          bees --version
+          mkdir "$RUNNER_TEMP/srepo" && cd "$RUNNER_TEMP/srepo" && git init -q && bees init
+          grep -q "candidates/bees/current/bin/bees hook claude" .claude/settings.local.json
+
+  # The one-command installers, run against binaries served from the runner (as the release would serve them).
+  install-script:
+    name: Install script (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: macos-latest
+            platform: darwin-arm64
+          - os: windows-latest
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the binary and serve it
+        shell: bash
+        run: |
+          bun scripts/build-binaries.ts ${{ matrix.platform }}
+          git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m http.server 8768 --bind 127.0.0.1 --directory dist/bin >/dev/null 2>&1 &
+          sleep 1
+          shellcheck -s sh install.sh || [ "$RUNNER_OS" = macOS ]
+          BEES_DOWNLOAD_BASE=http://127.0.0.1:8768 BEES_INSTALL_DIR="$RUNNER_TEMP/bin" sh < install.sh
+          "$RUNNER_TEMP/bin/bees" --version
+          mkdir "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo" && git init -q && "$RUNNER_TEMP/bin/bees" init
+          grep -q "$RUNNER_TEMP/bin/bees hook claude" .claude/settings.local.json
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','8768','--bind','127.0.0.1','--directory','dist/bin' -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          $env:BEES_DOWNLOAD_BASE = 'http://127.0.0.1:8768'
+          $env:BEES_INSTALL_DIR = "$env:RUNNER_TEMP\bin"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          & "$env:RUNNER_TEMP\bin\bees.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "bees.exe didn't run" }
+          if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -notcontains "$env:RUNNER_TEMP\bin") { throw "PATH not updated" }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\repo" | Out-Null; Set-Location "$env:RUNNER_TEMP\repo"; git init -q
+          & "$env:RUNNER_TEMP\bin\bees.exe" init
+          if (-not (Get-Content .claude\settings.local.json -Raw).Contains('hook claude')) { throw "no hooks written" }
+
+  # Every commit in a pull request must be signed off (CONTRIBUTING.md, DCO).
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check Signed-off-by
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=$(git rev-list --no-merges "$BASE..$HEAD" | while read -r c; do git log -1 --format=%B "$c" | grep -q '^Signed-off-by: ' || git log -1 --format='%h %s' "$c"; done)
+          if [ -n "$missing" ]; then
+            echo "::error::These commits are not signed off (git commit -s, see CONTRIBUTING.md):"
+            echo "$missing"
+            exit 1
+          fi

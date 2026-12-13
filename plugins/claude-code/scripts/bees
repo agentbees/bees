@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs the bees CLI for the AgentBees Claude plugin. Uses the copy bundled with the plugin (bees.js,
+# same version as the plugin) under Node or Bun; falls back to a global `bees` only if neither runs.
+# Never fails: a missing runtime must not break Claude Code.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if command -v node >/dev/null 2>&1; then exec node "$here/bees.js" "$@"; fi
+if command -v bun >/dev/null 2>&1; then exec bun "$here/bees.js" "$@"; fi
+if command -v bees >/dev/null 2>&1; then exec bees "$@"; fi
+exit 0

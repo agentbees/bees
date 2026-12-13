@@ -1,0 +1,6 @@
+{
+  "name": "agentbees",
+  "displayName": "AgentBees",
+  "version": "0.1.0",
+  "description": "Continuous session handoff between Antigravity CLI, Claude Code, Codex, Gemini CLI, Kiro and Cursor, built on AI-DLC."
+}

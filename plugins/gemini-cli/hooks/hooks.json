@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "name": "agentbees-session-start", "type": "command", "command": "bees hook gemini SessionStart", "timeout": 10000 }] }],
+    "BeforeAgent": [{ "hooks": [{ "name": "agentbees-before-agent", "type": "command", "command": "bees hook gemini BeforeAgent", "timeout": 5000 }] }],
+    "AfterTool": [{ "matcher": "*", "hooks": [{ "name": "agentbees-after-tool", "type": "command", "command": "bees hook gemini AfterTool", "timeout": 5000 }] }],
+    "PreCompress": [{ "hooks": [{ "name": "agentbees-pre-compress", "type": "command", "command": "bees hook gemini PreCompress", "timeout": 5000 }] }],
+    "AfterAgent": [{ "hooks": [{ "name": "agentbees-after-agent", "type": "command", "command": "bees hook gemini AfterAgent", "timeout": 5000 }] }],
+    "SessionEnd": [{ "hooks": [{ "name": "agentbees-session-end", "type": "command", "command": "bees hook gemini SessionEnd", "timeout": 10000 }] }]
+  }
+}

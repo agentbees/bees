@@ -1,0 +1,9 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "bees": {
+      "script-ref": "jbang/Bees.java",
+      "description": "AgentBees: hand off AI coding sessions between Claude Code, Codex, Gemini CLI, Antigravity, Kiro and Cursor without losing context"
+    }
+  }
+}
