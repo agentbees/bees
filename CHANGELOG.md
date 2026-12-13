@@ -6,6 +6,9 @@
   another branch, the agent hears it at edit time (Claude Code), every tool's handoff lists it at session start,
   and `bees overlap` and an optional pre-commit hook (`bees overlap --git-hook`) show it before you commit.
 - Every change record now carries the git branch it was made on.
+- Windows: file paths are stored with "/" like everywhere else, workspaces resolve, the Claude plugin's MCP
+  server starts, a hook can no longer wait forever on a hung extension, and hooks written by a Scoop install
+  survive `scoop update`.
 - Files named through a symlink (for example macOS `/var` → `/private/var`, or a linked projects folder) are
   recorded relative to the repo, as other files are, instead of as absolute paths.
 - Set up once per machine: `bees init --global` finds the coding tools you have installed and sets each one up

@@ -27,3 +27,21 @@ describe("the command hooks run", () => {
     expect(beesLaunch().command).toBe(process.execPath);
   });
 });
+
+describe("Scoop installs", () => {
+  test("hooks call Scoop's current link, not the versioned folder that scoop update deletes", async () => {
+    const { mkdirSync, mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { stableBinaryPath } = await import("../src/init.ts");
+    const scoop = join(mkdtempSync(join(tmpdir(), "bees-scoop-")), "scoop", "apps", "bees");
+    for (const dir of ["0.1.8", "current"]) {
+      mkdirSync(join(scoop, dir), { recursive: true });
+      writeFileSync(join(scoop, dir, "bees.exe"), "");
+    }
+    expect(stableBinaryPath(join(scoop, "0.1.8", "bees.exe"))).toBe(join(scoop, "current", "bees.exe"));
+    expect(stableBinaryPath(join(scoop, "current", "bees.exe"))).toBe(join(scoop, "current", "bees.exe"));
+    expect(stableBinaryPath("/usr/local/bin/bees")).toBe("/usr/local/bin/bees");
+    expect(stableBinaryPath(join(scoop, "..", "other", "1.0", "x.exe"))).toBe(join(scoop, "..", "other", "1.0", "x.exe")); // no current link: unchanged
+  });
+});

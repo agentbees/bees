@@ -74,7 +74,19 @@ export function beesLaunch(): { command: string; args: string[]; shell: string }
     }
     return { command: process.execPath, args: [script], shell: `${quote(process.execPath)} ${quote(script)}` };
   }
-  return { command: process.execPath, args: [], shell: quote(process.execPath) };
+  const binary = stableBinaryPath(process.execPath);
+  return { command: binary, args: [], shell: quote(binary) };
+}
+
+/**
+ * A compiled binary installed by Scoop runs from scoop\apps\bees\<version>\, which `scoop update` deletes. Scoop
+ * keeps a "current" link to the installed version beside it: hooks call that, so they survive updates.
+ */
+export function stableBinaryPath(path: string): string {
+  const m = /^(.*[\\/]scoop[\\/]apps[\\/][^\\/]+[\\/])([^\\/]+)([\\/][^\\/]+)$/i.exec(path);
+  if (!m || m[2]!.toLowerCase() === "current") return path;
+  const current = `${m[1]}current${m[3]}`;
+  return existsSync(current) ? current : path;
 }
 
 type HookSpec = { event: string; matcher?: string; timeout: number; name?: string };
