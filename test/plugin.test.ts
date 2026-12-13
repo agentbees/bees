@@ -66,7 +66,8 @@ describe("Claude plugin hooks (--plugin)", () => {
     expect(existsSync(join(root, ".bees", "plugin.json"))).toBe(false);
   });
 
-  test("the plugin's wrapper runs its bundled CLI", () => {
+  // Hooks run the sh wrapper (Claude Code runs hook commands through a shell: Git Bash on Windows).
+  test.skipIf(process.platform === "win32")("the plugin's wrapper runs its bundled CLI", () => {
     const root = repo();
     mkdirSync(join(root, "x"));
     const version = execFileSync(join(PLUGIN, "scripts", "bees"), ["--version"], { cwd: root, encoding: "utf8" }).trim();
@@ -118,7 +119,8 @@ describe("Claude plugin hooks (--plugin)", () => {
     ].map((m) => JSON.stringify(m)).join("\n");
     const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
     delete env.BEES_ROOT;
-    const out = execFileSync(mcp.command.replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN), mcp.args, { cwd: root, input: `${input}\n`, encoding: "utf8", env });
+    const args = mcp.args.map((a) => a.replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN));
+    const out = execFileSync(mcp.command.replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN), args, { cwd: root, input: `${input}\n`, encoding: "utf8", env });
     expect(out).toContain("AgentBees is not turned on in this repo");
     expect(existsSync(join(root, ".bees"))).toBe(false);
   });

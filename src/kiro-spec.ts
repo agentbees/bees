@@ -42,11 +42,11 @@ export function findSpec(root: string): { name: string; dir: string } | null {
     if (!entry.isDirectory()) continue;
     const files = SPEC_FILES.map((f) => join(base, entry.name, f)).filter((f) => existsSync(f));
     if (!files.length) continue;
-    if (forced && forced === entry.name) return { name: entry.name, dir: join(".kiro", "specs", entry.name) };
+    if (forced && forced === entry.name) return { name: entry.name, dir: `.kiro/specs/${entry.name}` };
     const mtime = Math.max(...files.map((f) => statSync(f).mtimeMs));
     if (!best || mtime > best.mtime) best = { name: entry.name, mtime };
   }
-  return best ? { name: best.name, dir: join(".kiro", "specs", best.name) } : null;
+  return best ? { name: best.name, dir: `.kiro/specs/${best.name}` } : null;
 }
 
 /** Every spec folder with at least one spec file, by name. */
@@ -55,7 +55,7 @@ export function listSpecs(root: string): Array<{ name: string; dir: string }> {
   if (!existsSync(base)) return [];
   return readdirSync(base, { withFileTypes: true })
     .filter((e) => e.isDirectory() && SPEC_FILES.some((f) => existsSync(join(base, e.name, f))))
-    .map((e) => ({ name: e.name, dir: join(".kiro", "specs", e.name) }))
+    .map((e) => ({ name: e.name, dir: `.kiro/specs/${e.name}` }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

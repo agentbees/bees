@@ -125,11 +125,30 @@ jobs:
         continue-on-error: true
         run: brew audit --strict --formula agentbees/ci/bees
 
+  # The Windows binary is cross-compiled on Linux, as the release builds it. (Bun on a Windows runner fails to
+  # unpack the Windows runtime it downloads for --compile.) The Windows jobs below test this binary.
+  windows-binary:
+    timeout-minutes: 20
+    name: Windows binary (cross-compiled)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+      - run: bun scripts/build-binaries.ts windows-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bees-windows-x64
+          path: dist/bin/
+          retention-days: 3
+
   # Windows packages: a real Scoop install from the generated manifest (binary served from this runner),
   # and winget's own manifest validation.
   windows-packages:
     timeout-minutes: 20
     name: Scoop and winget manifests (windows)
+    needs: windows-binary
     runs-on: windows-latest
     defaults:
       run:
@@ -142,9 +161,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build the binary and the manifests
+      - uses: actions/download-artifact@v4
+        with:
+          name: bees-windows-x64
+          path: dist/bin
+      - name: Make the manifests and serve the binary
         run: |
-          bun scripts/build-binaries.ts windows-x64
           $version = node -p "require('./package.json').version"
           "BEES_VERSION=$version" >> $env:GITHUB_ENV
           python scripts/windows_manifests.py $version dist/bin/SHA256SUMS out --base-url http://127.0.0.1:8765
@@ -233,6 +255,7 @@ jobs:
             platform: darwin-arm64
           - os: windows-latest
             platform: windows-x64
+    needs: windows-binary
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -242,11 +265,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build the binary and serve it
+      - name: Build the binary
+        if: runner.os != 'Windows'
         shell: bash
-        run: |
-          bun scripts/build-binaries.ts ${{ matrix.platform }}
-          git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
+        run: bun scripts/build-binaries.ts ${{ matrix.platform }}
+      - name: Get the cross-compiled Windows binary
+        if: runner.os == 'Windows'
+        uses: actions/download-artifact@v4
+        with:
+          name: bees-windows-x64
+          path: dist/bin
+      - name: Git identity for the test repo
+        shell: bash
+        run: git config --global user.name "bees CI" && git config --global user.email "ci@users.noreply.github.com"
       - name: install.sh
         if: runner.os != 'Windows'
         run: |

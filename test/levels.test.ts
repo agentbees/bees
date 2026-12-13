@@ -28,7 +28,7 @@ let base = "";
 
 beforeEach(() => {
   saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-  base = realpathSync(mkdtempSync(join(tmpdir(), "bees-levels-")));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), "bees-levels-"))); // .native: long names on Windows, like git reports
   delete process.env.BEES_ROOT;
   delete process.env.CLAUDE_PROJECT_DIR;
   delete process.env.GEMINI_PROJECT_DIR;

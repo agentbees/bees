@@ -1,8 +1,9 @@
 {
   "mcpServers": {
     "bees": {
-      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/bees",
+      "command": "node",
       "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/bees.js",
         "mcp",
         "--tool",
         "claude-code",

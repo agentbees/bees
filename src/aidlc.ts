@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { slug } from "./util.ts";
 
 /**
@@ -20,11 +20,12 @@ export function projectRoot(hint?: string): string {
   if (explicit) return explicit;
   const start = hint || process.cwd();
   try {
-    return execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
       cwd: start,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
+    return resolve(top); // on Windows git answers C:/Users/...: make it a normal C:\Users\... path
   } catch {
     return start;
   }

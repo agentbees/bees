@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolName } from "./handoff.ts";
 import { mask } from "./mask.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
@@ -183,11 +183,16 @@ function realish(path: string): string {
 export function relPath(root: string, path: string): string {
   const absolute = isAbsolute(path) ? path : resolve(root, path);
   const rel = relative(root, absolute);
-  if (!rel.startsWith("..") && !isAbsolute(rel)) return rel;
+  if (!rel.startsWith("..") && !isAbsolute(rel)) return toPosix(rel);
   // The tool may name the file through a symlink (macOS /var -> /private/var, a linked projects folder) while
   // the repo root is a real path, or the other way round: compare real paths before giving up.
   const real = relative(realish(root), realish(absolute));
-  return real.startsWith("..") || isAbsolute(real) ? absolute : real;
+  return real.startsWith("..") || isAbsolute(real) ? absolute : toPosix(real);
+}
+
+/** Repo-relative paths are stored with "/" on every OS, so records match across machines and tools. */
+function toPosix(path: string): string {
+  return sep === "/" ? path : path.split(sep).join("/");
 }
 
 export function fileRef(root: string, path: string): FileRef {

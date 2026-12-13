@@ -6,8 +6,8 @@ decisions and spec progress from your last session in Claude Code, Codex, Kiro, 
 Antigravity. Works in the Claude Code CLI, the Code tab of Claude Desktop (local sessions) and the IDE
 extensions.
 
-The plugin bundles the bees CLI (`scripts/bees.js`), so there is nothing else to install: it runs under Node or
-Bun, whichever is on your PATH. Its hooks run `bees hook claude <Event> --plugin`:
+The plugin bundles the bees CLI (`scripts/bees.js`), so there is nothing else to install: its hooks run it under
+Node or Bun, whichever is on your PATH, and its MCP server (the `bees_*` tools) starts it with Node 18 or later. Its hooks run `bees hook claude <Event> --plugin`:
 
 | Claude Code event | Command | Effect |
 | --- | --- | --- |
