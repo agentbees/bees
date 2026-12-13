@@ -22,7 +22,7 @@ class Bees < Formula
   desc "Hand off AI coding sessions between Claude Code, Codex, Gemini, Kiro and Cursor"
   homepage "https://agentbees.ai"
   version "{version}"
-  license :cannot_represent # AgentBees Non-Commercial License (see LICENSE)
+  license "PolyForm-Noncommercial-1.0.0"
 
   livecheck do
     skip "Updated by the bees release workflow"

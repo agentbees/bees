@@ -16,6 +16,6 @@ for (const dir of readdirSync(plugins, { withFileTypes: true })) {
 const manifestPath = join(plugins, "claude-code", ".claude-plugin", "plugin.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.version = version;
-manifest.license = "SEE LICENSE IN LICENSE";
+manifest.license = "PolyForm-Noncommercial-1.0.0";
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Claude plugin updated to bees ${version}`);

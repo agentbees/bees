@@ -11,9 +11,9 @@ Claude hit its limit? Open Codex and keep going. `bees` gives every new session 
 spec progress from the last one, in **Claude Code**, **Codex**, **Kiro**, **Cursor**, **Gemini CLI** and
 **Antigravity CLI**, on this machine or any other. Works with AI-DLC, with Kiro specs, or with neither.
 
-Source-available and local: on one machine everything stays in your repo, and `bees` makes no network calls. Free
-for personal and other non-commercial use; use at work or for a business needs a commercial license (included with
-any paid AgentBees plan). AgentBees Pro, a paid add-on built on this core, adds sync across machines and teammates, the team board
+Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE), and local: on one machine everything
+stays in your repo, and `bees` makes no network calls. Free for personal use, education, research, non-profits and
+government; use at work or for a business needs a commercial license (included with any paid AgentBees plan). AgentBees Pro, a paid add-on built on this core, adds sync across machines and teammates, the team board
 and overlap warnings. How it works: [docs/how-it-works.md](docs/how-it-works.md).
 What it records and what never leaves your machine: [PRIVACY.md](PRIVACY.md).
 
@@ -374,22 +374,23 @@ problems privately: [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELO
 
 ## License
 
-bees is **source-available** under the [AgentBees Non-Commercial License](LICENSE). In short:
+bees is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE), a standard license from
+the [PolyForm Project](https://polyformproject.org/licenses/noncommercial/1.0.0). In short:
 
 | Use | Allowed? |
 | --- | --- |
-| Personal projects, study, teaching and research at non-profits, charities, non-commercial open-source work | ✅ Free |
-| Evaluating bees for up to 30 days | ✅ Free |
-| At work, for a business, for paid work, or in a product or service | Needs a commercial license from AgentBees, included with any paid plan ([agentbees.ai](https://agentbees.ai)) |
-| Reselling bees, or building a competing product or service | ❌ |
+| Personal use: your own projects, study, hobby work, research and experiments with no commercial purpose | ✅ Free |
+| Schools, universities and other educational institutions, public research organizations, charities, and government institutions | ✅ Free |
+| At work, for a business, for paid client work, or in a product or service | Needs a commercial license from AgentBees, included with any paid plan ([agentbees.ai](https://agentbees.ai)) |
 
-You may read, modify and share the code for non-commercial purposes, with the license and notices kept. The
-license text is what counts; this table is only a summary.
+You may read, change and share the code for these noncommercial purposes, as long as everyone who gets a copy also
+gets the license and its `Required Notice` line. The license text is what counts; this table is only a summary.
+It is not an open-source license, because commercial use is not included.
 
 AgentBees Pro (sync across machines and teammates, the team board, overlap warnings) is a separate, paid product
 built on this core through the [extension API](docs/extensions.md); its code is not in this repository. Anyone
 can build their own extensions the same way.
 
 "AgentBees", "bees" as the name of this tool, and the AgentBees logo are trademarks of AgentBees and are not
-licensed under the AgentBees Non-Commercial License: modified versions must use a different name and logo. See
+licensed under the PolyForm Noncommercial License: modified versions must use a different name and logo. See
 [TRADEMARKS.md](TRADEMARKS.md).

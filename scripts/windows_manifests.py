@@ -33,7 +33,7 @@ def scoop_manifest(version: str, url: str, sha256: str) -> dict:
         "description": DESCRIPTION,
         "homepage": "https://agentbees.ai",
         "license": {
-            "identifier": "AgentBees Non-Commercial License",
+            "identifier": "PolyForm-Noncommercial-1.0.0",
             "url": f"{REPO}/blob/main/LICENSE",
         },
         "architecture": {"64bit": {"url": f"{url}#/bees.exe", "hash": sha256}},
@@ -74,7 +74,7 @@ def winget_files(version: str, url: str, sha256: str) -> dict:
             f"{head}# yaml-language-server: $schema={schema.format('defaultLocale')}\n\n{common}"
             "PackageLocale: en-US\nPublisher: AgentBees\nPublisherUrl: https://agentbees.ai\n"
             f"PublisherSupportUrl: {REPO}/issues\nPackageName: AgentBees\nPackageUrl: {REPO}\n"
-            f"License: AgentBees Non-Commercial License\nLicenseUrl: {REPO}/blob/main/LICENSE\n"
+            f"License: PolyForm Noncommercial License 1.0.0\nLicenseUrl: {REPO}/blob/main/LICENSE\n"
             f"ShortDescription: {DESCRIPTION}\nTags:\n{tags}"
             f"ReleaseNotesUrl: {REPO}/releases/tag/v{version}\n"
             f"ManifestType: defaultLocale\n{tail}"

@@ -27,9 +27,9 @@
   `sdk install bees` (SDKMAN!) or `jbang app install bees@agentbees/bees`.
 - Local dashboard, `bees ui`: events from every coding tool, work items, briefs, conversations, project
   knowledge and search, on 127.0.0.1 only and read-only.
-- First release from the public repository, source-available under the AgentBees Non-Commercial License: free
-  for personal and other non-commercial use; commercial use needs a license from AgentBees (included with any
-  paid plan). Published with npm provenance.
+- First release from the public repository, source-available under the PolyForm Noncommercial License 1.0.0:
+  free for personal use, education, research, non-profits and government; commercial use needs a license from
+  AgentBees (included with any paid plan). Published with npm provenance.
 - Extension API (`src/extensions.ts`) and SDK entry (`@agentbees-cli/bees/sdk`): add-ons add commands, react to
   hook events, add handoff sections and notes for the agent. AgentBees Pro (sync, team board, overlap warnings)
   is now a separate paid build on top of it; the free `bees` makes no network calls.

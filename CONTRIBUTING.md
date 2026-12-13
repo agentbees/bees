@@ -53,10 +53,10 @@ To try it in a real repo: `bun /path/to/bees/src/bees.ts init` there, then open 
 Every commit must be signed off, certifying the [Developer Certificate of Origin](https://developercertificate.org/):
 that you wrote the change or otherwise have the right to submit it.
 
-bees is source-available under the [AgentBees Non-Commercial License](LICENSE). By sending a contribution you grant
-AgentBees the rights in its section 4 (to use and license your contribution under any terms, including in AgentBees
-Pro and commercial licenses). A maintainer may also ask you to sign a Contributor License Agreement that says the
-same thing. The extension API is a public contract: a change to it needs a version bump of `EXTENSION_API`
+bees is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). By sending a contribution you
+grant AgentBees a perpetual, worldwide, royalty-free license to use, change and license it under any terms,
+including in AgentBees Pro and in commercial licenses for bees. A maintainer may also ask you to sign a Contributor
+License Agreement that says the same thing. The extension API is a public contract: a change to it needs a version bump of `EXTENSION_API`
 for anything that would break existing extensions.
 
 ```bash

@@ -1,7 +1,7 @@
 {
   "name": "@agentbees-cli/bees",
   "version": "0.1.8",
-  "description": "Switch AI coding tools without starting over: every new session in Claude Code, Codex, Kiro, Cursor, Gemini CLI or Antigravity gets the prompts, decisions and spec progress from the last one. Free for non-commercial use; AgentBees Pro adds sync across machines and teams.",
+  "description": "Switch AI coding tools without starting over: every new session in Claude Code, Codex, Kiro, Cursor, Gemini CLI or Antigravity gets the prompts, decisions and spec progress from the last one. Free for personal use, education and research; AgentBees Pro adds sync across machines and teams.",
   "keywords": [
     "ai",
     "coding-agent",
@@ -20,7 +20,7 @@
     "type": "git",
     "url": "git+https://github.com/agentbees/bees.git"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "bin": {
     "bees": "dist/bees.js"

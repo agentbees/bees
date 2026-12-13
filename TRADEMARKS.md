@@ -1,6 +1,6 @@
 # Trademarks
 
-The code in this repository is source-available under the AgentBees Non-Commercial License; see [LICENSE](LICENSE).
+The code in this repository is source-available under the PolyForm Noncommercial License 1.0.0; see [LICENSE](LICENSE).
 The names and logos are not licensed: "AgentBees", "bees" as the
 name of this tool, and the AgentBees logo are trademarks of AgentBees.
 

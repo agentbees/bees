@@ -47,7 +47,7 @@ def metadata(version: str) -> str:
         "Gemini CLI, Antigravity CLI, Kiro and Cursor.\n"
         "Home-page: https://github.com/agentbees/bees\n"
         "Author: AgentBees\n"
-        "License: LicenseRef-AgentBees-Non-Commercial\n"
+        "License: PolyForm-Noncommercial-1.0.0\n"
         "Project-URL: Documentation, https://github.com/agentbees/bees/blob/main/docs/guide.md\n"
         "Project-URL: Source, https://github.com/agentbees/bees\n"
         "Project-URL: Issues, https://github.com/agentbees/bees/issues\n"

@@ -80,8 +80,8 @@ describe("Claude plugin hooks (--plugin)", () => {
   test("every plugin folder carries the license", () => {
     const root = join(import.meta.dir, "..");
     const mit = readFileSync(join(root, "LICENSE"), "utf8");
-    expect(mit).toStartWith("AgentBees Non-Commercial License");
-    expect(mit).toContain("Commercial use needs a license from AgentBees");
+    expect(mit).toStartWith("# PolyForm Noncommercial License 1.0.0");
+    expect(mit).toContain("Required Notice: Copyright AgentBees");
     for (const dir of readdirSync(join(PLUGIN, ".."), { withFileTypes: true }).filter((d) => d.isDirectory())) {
       expect(readFileSync(join(PLUGIN, "..", dir.name, "LICENSE"), "utf8")).toBe(mit);
       expect(existsSync(join(PLUGIN, "..", dir.name, "LICENSE-ENTERPRISE"))).toBe(false);

@@ -285,7 +285,8 @@ In `.bees/config.json`:
 
 ## 11. Several machines and teams (paid)
 
-Everything above is local, and free for non-commercial use (at work it needs a commercial license, included
+Everything above is local, and free for personal use, education and research (PolyForm Noncommercial; at work it
+needs a commercial license, included
 with any paid plan; see [LICENSE](../LICENSE)). To continue the same work on another machine, or hand over to a teammate,
 **AgentBees Pro** (a paid build of `bees`, from [agentbees.ai](https://agentbees.ai)) adds cloud sync, a hosted team
 dashboard and overlap warnings. Without it, these commands tell you where to get it:

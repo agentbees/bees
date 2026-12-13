@@ -10,7 +10,7 @@
     {
       "name": "agentbees",
       "source": "./plugins/claude-code",
-      "description": "Hit a rate limit, change machines or hand over to a teammate, and the next session continues where the last stopped: your prompts, decisions and spec progress travel between Claude Code, Codex, Kiro, Cursor, Gemini CLI and Antigravity. Local, and free for non-commercial use; active only in repos you turn on with bees init.",
+      "description": "Hit a rate limit, change machines or hand over to a teammate, and the next session continues where the last stopped: your prompts, decisions and spec progress travel between Claude Code, Codex, Kiro, Cursor, Gemini CLI and Antigravity. Local, and free for personal use, education and research; active only in repos you turn on with bees init.",
       "category": "productivity",
       "tags": [
         "handoff",
@@ -19,7 +19,8 @@
         "codex",
         "cursor",
         "gemini"
-      ]
+      ],
+      "license": "PolyForm-Noncommercial-1.0.0"
     }
   ]
 }

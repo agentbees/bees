@@ -1,56 +1,75 @@
-AgentBees Non-Commercial License
+# PolyForm Noncommercial License 1.0.0
 
-Copyright (c) 2026 AgentBees. All rights reserved except as granted below.
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
 
-This license covers the bees software in this repository and every build made from it (the npm package, the
-standalone binaries, the Python wheels, the plugins and all other packages) ("the Software").
+## Acceptance
 
-1. Non-commercial use is free. You may use, copy and modify the Software, and share it with others, at no
-   charge, for non-commercial purposes only. Non-commercial purposes are:
-   a. personal use by an individual, on their own projects, that is not for a business and not paid work;
-   b. study, teaching and research at a school, university or other non-profit educational or research
-      institution, that is not done for a business;
-   c. use by a registered charity or non-profit organization for its non-profit work;
-   d. developing, maintaining or contributing to a free, publicly available open-source project that is not
-      sold and not used to provide paid services; and
-   e. evaluating the Software for up to 30 days to decide whether to buy a commercial license.
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
 
-2. Commercial use needs a license from AgentBees. Any other use is commercial use, including use by, for or on
-   behalf of a company or other business; use at work or for paid work, including by employees, contractors and
-   consultants; use to develop, test or maintain a product or service that is sold or used commercially; and
-   providing the Software or its features to others as part of a product or service. Commercial use is allowed
-   only with a commercial license from AgentBees, which is included with an active paid AgentBees plan covering
-   the people using the Software, or available by agreement (https://agentbees.ai).
+## Copyright License
 
-3. Conditions. Whenever you share the Software or a modified version of it, you must:
-   a. include this license and every copyright and license notice in it;
-   b. clearly mark the changes you made, if any;
-   c. not charge for it; and
-   d. not use the names "AgentBees" or "bees" (as the name of this tool), or the AgentBees logo, for your
-      version (see TRADEMARKS.md).
-   You may not use the Software, or any part of it, to build or offer a product or service that competes with
-   the Software or with AgentBees, or remove or work around any license check or plan limit.
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
 
-4. Contributions. If you send AgentBees a contribution to the Software (code, documentation or anything else),
-   you grant AgentBees a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, copy,
-   modify, distribute, sublicense and license it under any terms, including commercial ones, and you confirm
-   that you have the right to grant this.
+## Distribution License
 
-5. Ownership. AgentBees keeps all rights, title and interest in the Software, except the rights this license
-   grants. You get no other rights, including no patent or trademark rights.
+The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
 
-6. Ending. If you break this license, your rights under it end automatically. They come back if you fix the
-   breach within 30 days of first learning of it, unless AgentBees has already told you in writing that they
-   have ended.
+## Notices
 
-7. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
-   BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
 
-8. No liability. TO THE EXTENT THE LAW ALLOWS, IN NO EVENT SHALL AGENTBEES OR THE CONTRIBUTORS BE LIABLE FOR ANY
-   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-   IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
 
-Third-party components keep their own licenses. The logo image files in "assets/" (and the copy of the logo built
-into the dashboard) are not licensed under this license; see TRADEMARKS.md.
+## Changes and New Works License
 
-Questions about licensing, or a commercial license: https://agentbees.ai
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.
+
+Required Notice: Copyright AgentBees (https://agentbees.ai)

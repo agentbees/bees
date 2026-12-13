@@ -8,13 +8,13 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 💡 idea
 
 ## Now: first public release (0.1.8)
 
-The goal: anyone can install AgentBees, read what it does, and use it free for non-commercial work.
+The goal: anyone can install AgentBees, read what it does, and use it free for personal use, education and research.
 
 - ✅ Handoff between Claude Code, Codex, Gemini CLI, Antigravity CLI, Kiro and Cursor
 - ✅ Works with AI-DLC, with Kiro specs, or with neither
 - ✅ Full conversation archive, project knowledge and search, all local
 - ✅ Local dashboard, `bees ui`: events from every tool, work items, conversations, knowledge, search
-- 🚧 Public repository: source-available core (free for non-commercial use) with an extension API (AgentBees Pro builds on it)
+- 🚧 Public repository: source-available core (PolyForm Noncommercial: free for personal use, education and research) with an extension API (AgentBees Pro builds on it)
 - 🚧 npm releases through trusted publishing, with provenance
 
 ## Next: make it solid
@@ -50,7 +50,7 @@ The goal: reliable enough to recommend to a whole team.
 
 ## Paid: AgentBees cloud
 
-Everything above stays free for non-commercial use (commercial use needs a license, included with any paid plan). Working across several machines or as a team is a paid AgentBees
+Everything above stays free for personal use, education and research (commercial use needs a license, included with any paid plan). Working across several machines or as a team is a paid AgentBees
 product, AgentBees Pro ([agentbees.ai](https://agentbees.ai)), built on this core through the extension API; its
 code is not part of this repository.
 
