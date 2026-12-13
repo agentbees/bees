@@ -156,10 +156,15 @@ function guard<T>(fn: () => T, fallback: T): T {
 }
 
 async function guardAsync(fn: () => Promise<void> | void, timeoutMs: number): Promise<void> {
+  // A plain timer, cleared as soon as the extension finishes. (An unref'd timer can fail to fire on Windows
+  // when nothing else is pending, which would leave the hook waiting forever on an extension that hangs.)
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([Promise.resolve().then(fn), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref?.())]);
+    await Promise.race([Promise.resolve().then(fn), new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)))]);
   } catch {
     /* an extension never breaks a hook */
+  } finally {
+    clearTimeout(timer);
   }
 }
 

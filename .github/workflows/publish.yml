@@ -36,6 +36,7 @@ jobs:
     uses: ./.github/workflows/security.yml
 
   publish:
+    timeout-minutes: 20
     needs: security
     runs-on: ubuntu-latest
     # Add required reviewers to the "npm" environment in repo settings to approve each release.
@@ -160,6 +161,7 @@ jobs:
 
   # Standalone binaries (no Node needed) and the Python wheels that carry them.
   binaries:
+    timeout-minutes: 20
     needs: security
     runs-on: ubuntu-latest
     steps:
@@ -194,6 +196,7 @@ jobs:
 
   # Each binary and wheel must install and run on its own platform before anything is published.
   verify:
+    timeout-minutes: 20
     needs: binaries
     name: Verify (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
@@ -239,6 +242,7 @@ jobs:
           "../$bin/bees" doctor
 
   pypi:
+    timeout-minutes: 20
     needs: [verify, publish]
     if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
     runs-on: ubuntu-latest
@@ -257,6 +261,7 @@ jobs:
           packages-dir: dist/wheels/
 
   release:
+    timeout-minutes: 20
     needs: [publish, pypi]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -285,6 +290,7 @@ jobs:
   # and bucket/bees.json (scoop bucket add agentbees <this repo>). Regenerate both for the new version and commit
   # them to main. If main only accepts pull requests, open one instead.
   package-managers:
+    timeout-minutes: 20
     needs: [release]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -324,6 +330,7 @@ jobs:
   # The very first version is submitted by hand (RELEASING.md); this updates it from then on.
   # Needs the WINGET_TOKEN secret: a classic token with the public_repo scope (wingetcreate forks winget-pkgs).
   winget:
+    timeout-minutes: 20
     needs: [release]
     if: github.ref_type == 'tag'
     runs-on: windows-latest
@@ -361,6 +368,7 @@ jobs:
   # Publish the new version to SDKMAN! with its vendor API: one release per platform, then make it the default
   # and announce it. Needs the SDKMAN_CONSUMER_KEY and SDKMAN_CONSUMER_TOKEN secrets from SDKMAN! (RELEASING.md).
   sdkman:
+    timeout-minutes: 20
     needs: [release]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest

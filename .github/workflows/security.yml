@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   trivy:
+    timeout-minutes: 20
     name: Trivy scan
     runs-on: ubuntu-latest
     steps:

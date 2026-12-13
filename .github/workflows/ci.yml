@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   test:
+    timeout-minutes: 20
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -63,6 +64,7 @@ jobs:
 
   # The standalone binary and the pip package must build and run (full platform checks run at release).
   binary:
+    timeout-minutes: 20
     name: Binary and pip package (linux-x64)
     runs-on: ubuntu-latest
     steps:
@@ -85,6 +87,7 @@ jobs:
 
   # The Homebrew formula, installed and tested by real brew from a local tap (binaries served from disk).
   homebrew:
+    timeout-minutes: 20
     name: Homebrew formula (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -125,6 +128,7 @@ jobs:
   # Windows packages: a real Scoop install from the generated manifest (binary served from this runner),
   # and winget's own manifest validation.
   windows-packages:
+    timeout-minutes: 20
     name: Scoop and winget manifests (windows)
     runs-on: windows-latest
     defaults:
@@ -168,6 +172,7 @@ jobs:
   # Java installs: the JBang launcher run with plain Java (as JBang does) against binaries served from this
   # runner, and an SDKMAN! package unpacked the way SDKMAN! lays it out.
   java:
+    timeout-minutes: 20
     name: JBang launcher and SDKMAN! package (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -216,6 +221,7 @@ jobs:
 
   # The one-command installers, run against binaries served from the runner (as the release would serve them).
   install-script:
+    timeout-minutes: 20
     name: Install script (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -269,6 +275,7 @@ jobs:
 
   # Every commit in a pull request must be signed off (CONTRIBUTING.md, DCO).
   dco:
+    timeout-minutes: 20
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
