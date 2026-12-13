@@ -171,6 +171,7 @@ jobs:
           "BEES_VERSION=$version" >> $env:GITHUB_ENV
           python scripts/windows_manifests.py $version dist/bin/SHA256SUMS out --base-url http://127.0.0.1:8765
           Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','dist/bin' -WindowStyle Hidden
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/SHA256SUMS | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
       - name: Install Scoop
         run: |
           iex "& {$(irm get.scoop.sh)} -RunAsAdmin"
@@ -282,7 +283,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           python3 -m http.server 8768 --bind 127.0.0.1 --directory dist/bin >/dev/null 2>&1 &
-          sleep 1
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8768/SHA256SUMS >/dev/null && break; sleep 0.5; done
           shellcheck -s sh install.sh || [ "$RUNNER_OS" = macOS ]
           BEES_DOWNLOAD_BASE=http://127.0.0.1:8768 BEES_INSTALL_DIR="$RUNNER_TEMP/bin" sh < install.sh
           "$RUNNER_TEMP/bin/bees" --version
@@ -293,7 +294,8 @@ jobs:
         shell: pwsh
         run: |
           Start-Process python -ArgumentList '-m','http.server','8768','--bind','127.0.0.1','--directory','dist/bin' -WindowStyle Hidden
-          Start-Sleep -Seconds 2
+          # Wait until the local server answers (a cold runner can take several seconds to start Python).
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8768/SHA256SUMS | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }
           $env:BEES_DOWNLOAD_BASE = 'http://127.0.0.1:8768'
           $env:BEES_INSTALL_DIR = "$env:RUNNER_TEMP\bin"
           Get-Content -Raw install.ps1 | Invoke-Expression
