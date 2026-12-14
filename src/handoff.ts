@@ -223,14 +223,14 @@ export function formatChange(record: ChangeRecord, short = false): string {
   const time = record.ts.slice(11, 16);
   const where = record.stage ? ` [${record.stage}${record.unit ? ` ${record.unit}` : ""}]` : "";
   const elsewhere = record.machine !== machineId() && record.tool !== "aidlc" ? " (another machine)" : "";
-  const who = `${record.kind === "prompt" ? `You → ${toolName(record.tool)}` : toolName(record.tool)}${elsewhere}`;
+  const who = `${record.kind === "prompt" ? `You → ${toolName(record.tool)}` : record.kind === "reply" ? `${toolName(record.tool)} → You` : toolName(record.tool)}${elsewhere}`;
   const head = `- ${time} ${who}${where}: `;
   if (!record.text || short) return `${head}${record.summary}`;
   const body = record.text
     .split("\n")
     .map((line) => `    ${line}`)
     .join("\n");
-  return record.kind === "prompt" ? `${head}\n${body}` : `${head}${record.summary}\n${body}`;
+  return record.kind === "prompt" || record.kind === "reply" ? `${head}\n${body}` : `${head}${record.summary}\n${body}`;
 }
 
 /**

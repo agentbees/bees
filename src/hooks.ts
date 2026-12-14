@@ -114,6 +114,25 @@ export function recordPrompt(root: string, tool: string, session: string, prompt
   store.append({ ...base(tool, session, "prompt", masked, state.stageSlug), text: masked });
 }
 
+/** Longest agent reply kept in the change log; longer ones are cut with a note (the archive keeps them whole). */
+const MAX_REPLY = 8_000;
+
+/**
+ * The agent's reply at the end of a turn. Same privacy as prompts: kept locally, synced only when the
+ * org and the repo share prompt text. A repeat of the last reply in the session (a Stop that fired again
+ * after a brief request) is skipped.
+ */
+export function recordReply(root: string, tool: string, session: string, reply: string | undefined): void {
+  const words = (reply ?? "").trim();
+  if (!words) return;
+  const { store, state } = openStore(root);
+  let masked = mask(words);
+  if (masked.length > MAX_REPLY) masked = `${masked.slice(0, MAX_REPLY)}\n… (reply shortened; the full text is in bees transcripts)`;
+  const last = store.records().filter((r) => r.session === session && (r.kind === "reply" || r.kind === "prompt")).at(-1);
+  if (last?.kind === "reply" && last.text === masked) return;
+  store.append({ ...base(tool, session, "reply", masked, state.stageSlug), text: masked });
+}
+
 export function preCompact(root: string, tool: string, session: string, trigger?: string): void {
   const { store, state } = openStore(root);
   store.append(base(tool, session, "audit", `Chat history condensed (${trigger ?? "auto"})`, state.stageSlug));

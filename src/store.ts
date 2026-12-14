@@ -14,6 +14,7 @@ export type Kind =
   | "session_start"
   | "session_end"
   | "prompt"
+  | "reply"
   | "decision";
 
 export interface FileRef {
@@ -36,7 +37,7 @@ export interface ChangeRecord {
   stage?: string;
   unit?: string;
   summary: string;
-  /** Complete text (secrets masked) for prompts and AI-DLC decisions; `summary` stays one line. */
+  /** Complete text (secrets masked) for prompts, agent replies and AI-DLC decisions; `summary` stays one line. */
   text?: string;
   files?: FileRef[];
   prev: string;
