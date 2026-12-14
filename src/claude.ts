@@ -58,6 +58,9 @@ const SKIP_TOOLS = new Set([
   "ExitPlanMode",
   "ListMcpResourcesTool",
   "ReadMcpResourceTool",
+  "ToolSearch",
+  "TaskList",
+  "TaskGet",
 ]);
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 

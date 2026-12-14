@@ -113,6 +113,12 @@ describe("Kiro specs as handoff knowledge", () => {
     expect(summaries).toContain("Task done: 2.1 Encode and decode the cursor");
     expect(summaries).not.toContain("Task done: 1. Create the items table and repository");
     expect(summaries).toContain("Kiro spec items-api updated: design.md");
+    // The spec's progress, for the Board: a workflow plan record that the agent's task list section ignores.
+    const plan = new Store(root, "spec-items-api").records().filter((r) => r.kind === "plan").at(-1)!;
+    expect(plan.agent).toBe("workflow");
+    expect(plan.summary).toMatch(/^Kiro spec items-api: \d+ of \d+ tasks · next: /);
+    const { store, state } = openStore(root);
+    expect(buildContext(store, state, { tool: "codex", session: "x", budget: 20_000 })).not.toContain("## Plan (");
   });
 
   test("an automatic brief names the Kiro spec and its next task", () => {

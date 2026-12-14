@@ -248,3 +248,85 @@ describe("phase 0 and 8: stats and import", () => {
     }
   });
 });
+
+describe("Claude Code task tools", () => {
+  test("each session's TaskCreate list starts fresh, uses the short subject, and ToolSearch is not logged", () => {
+    const root = beesRepo();
+    const create = (session: string, id: string, subject: string) =>
+      handleClaudeHook("PostToolUse", { session_id: session, cwd: root, tool_name: "TaskCreate", tool_input: { subject, description: `A long description of ${subject}` }, tool_response: { task: { id } } });
+    create("s1", "1", "Write tests");
+    create("s1", "2", "Update docs");
+    handleClaudeHook("PostToolUse", { session_id: "s1", cwd: root, tool_name: "ToolSearch", tool_input: { query: "select:TaskCreate" } });
+    create("s2", "1", "Check rounding");
+    handleClaudeHook("PostToolUse", { session_id: "s2", cwd: root, tool_name: "TaskUpdate", tool_input: { taskId: "1", status: "completed" } });
+    const plans = kinds(root, "plan");
+    expect(plans.at(-1)!.text).toBe("[x] Check rounding");
+    expect(plans[1]!.text).toBe("[ ] Write tests\n[ ] Update docs");
+    expect(records(root).some((r) => r.summary.includes("ToolSearch"))).toBe(false);
+  });
+});
+
+describe("AI-DLC plan", () => {
+  const STATE = `# AI-DLC State Tracking
+## Current Status
+- **Current Stage**: Code Generation
+
+## Stage Progress
+<!-- Checkbox states -->
+
+### INCEPTION PHASE
+- [x] requirements-analysis — EXECUTE
+- [ ] reverse-engineering — SKIP
+- [?] units-generation — EXECUTE
+
+### CONSTRUCTION PHASE
+- [-] code-generation — EXECUTE
+- [ ] build-and-test — EXECUTE
+`;
+
+  function aidlcRepo(): { root: string; dir: string } {
+    const root = beesRepo();
+    const dir = join(root, "aidlc", "spaces", "default", "intents", "251210-inventory-api");
+    mkdirSync(join(dir, "construction", "u1-core", "code-generation"), { recursive: true });
+    mkdirSync(join(dir, "construction", "u2-api", "code-generation"), { recursive: true });
+    mkdirSync(join(dir, "inception", "requirements-analysis"), { recursive: true });
+    writeFileSync(join(dir, "aidlc-state.md"), STATE);
+    writeFileSync(join(dir, "inception", "requirements-analysis", "requirements.md"), "# Requirements");
+    writeFileSync(join(dir, "inception", "requirements-analysis", "requirements-analysis-questions.md"), "# Q");
+    writeFileSync(join(dir, "construction", "u1-core", "code-generation", "code-generation-plan.md"), "- [x] Old step\n");
+    writeFileSync(join(dir, "construction", "u2-api", "code-generation", "code-generation-plan.md"), "- [x] Scaffold\n- [ ] Write handlers\n  - [ ] GET /items\n- [ ] Tests\n");
+    return { root, dir };
+  }
+
+  test("stage checklist, the open step plan of the active unit, and documents travel in the handoff", () => {
+    const { root } = aidlcRepo();
+    const { store, state } = openStore(root);
+    const ctx = buildContext(store, state, { tool: "codex", session: "x", budget: 20_000 });
+    expect(ctx).toContain("## AI-DLC plan (1 of 4 stages done, unit u2-api)");
+    expect(ctx).toContain("Done: requirements-analysis");
+    expect(ctx).toContain("[?] units-generation (waiting for the person's approval)");
+    expect(ctx).toContain("[-] code-generation (in progress)");
+    expect(ctx).toContain("construction/u2-api/code-generation/code-generation-plan.md (1 of 4 done)");
+    expect(ctx).toContain("- [ ] Write handlers  ← next");
+    expect(ctx).toContain("  - [ ] GET /items");
+    expect(ctx).toContain("inception/requirements-analysis/requirements.md");
+    expect(ctx).not.toContain("requirements-analysis-questions.md");
+    expect(ctx).not.toContain("Old step");
+  });
+
+  test("steps checked in the plan are logged once, and AI-DLC progress is a plan record for the board", () => {
+    const { root, dir } = aidlcRepo();
+    handleClaudeHook("SessionStart", { session_id: "s1", cwd: root, source: "startup" });
+    writeFileSync(join(dir, "construction", "u2-api", "code-generation", "code-generation-plan.md"), "- [x] Scaffold\n- [x] Write handlers\n  - [ ] GET /items\n- [ ] Tests\n");
+    handleClaudeHook("PostToolUse", { session_id: "s1", cwd: root, tool_name: "Bash", tool_input: { command: "bun test" } });
+    handleClaudeHook("PostToolUse", { session_id: "s1", cwd: root, tool_name: "Bash", tool_input: { command: "bun test" } });
+    const steps = kinds(root, "audit").filter((r) => r.summary.startsWith("Step done"));
+    expect(steps.map((r) => r.summary)).toEqual(["Step done (u2-api code-generation): Write handlers"]);
+    const plan = kinds(root, "plan").at(-1)!;
+    expect(plan.tool).toBe("aidlc");
+    expect(plan.summary).toBe("AI-DLC: 1 of 4 stages · now units-generation (awaiting approval) · u2-api code-generation: 2 of 4 steps");
+    // The agent's own task list section ignores AI-DLC's record.
+    const { store, state } = openStore(root);
+    expect(buildContext(store, state, { tool: "codex", session: "x", budget: 20_000 })).not.toContain("## Plan (");
+  });
+});

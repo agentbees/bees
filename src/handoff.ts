@@ -1,5 +1,6 @@
 import { latestPlanRecord, planSection } from "./plan.ts";
-import { join } from "node:path";
+import { aidlcPlanSection, readAidlcPlan } from "./aidlc-plan.ts";
+import { dirname, join, relative, sep } from "node:path";
 import { importAidlcDecisions } from "./aidlc-audit.ts";
 import { findSpec, headings, type KiroSpec, readSpec, taskLabel } from "./kiro-spec.ts";
 import { knowledgeSection, syncSpecKnowledge } from "./knowledge.ts";
@@ -160,6 +161,11 @@ export function buildContext(
   // handoff (brief, changes) shares what is left.
   const specPart = state.spec ? specSection(state.spec, Number.isFinite(budget) ? Math.floor(budget * 0.5) : budget) : "";
   budget -= specPart.length;
+  // AI-DLC's own plan (stage checklist, the step plan in progress, documents to read): the same share as a Kiro spec.
+  const aidlcPart = state.statePath
+    ? aidlcPlanSection(readAidlcPlan(state.statePath), relative(store.root, dirname(state.statePath)).split(sep).join("/"), Number.isFinite(budget) ? Math.floor(budget * 0.5) : 1_000_000)
+    : "";
+  budget -= aidlcPart.length;
   // Lasting project knowledge (from every tool) gets up to a quarter of what is left; the archive is one pointer.
   const knowledgePart = knowledgeSection(store.root, Number.isFinite(budget) ? Math.floor(budget * 0.25) : 1_000_000);
   budget -= knowledgePart.length;
@@ -169,7 +175,8 @@ export function buildContext(
   const overlapPart = handoffSections(store.root);
   budget -= overlapPart.length;
   // The newest task plan (any tool, any machine): where the work stopped, as a checklist.
-  const planPart = planSection(latestPlanRecord([...store.records(), ...store.remoteRecords()]), ago);
+  // The agent's own task list; AI-DLC and Kiro spec progress (agent "workflow") have their own sections.
+  const planPart = planSection(latestPlanRecord([...store.records(), ...store.remoteRecords()].filter((r) => r.agent !== "workflow" && r.tool !== "aidlc")), ago);
   budget -= planPart.length;
   let briefPart = briefText;
   if (briefPart.length > budget * 0.5) briefPart = `${briefPart.slice(0, Math.floor(budget * 0.5))}\n…(brief trimmed)\n`;
@@ -183,7 +190,7 @@ export function buildContext(
   const changes = lines.length
     ? `\n## Changes since the brief\n\n${notes.length ? `(${notes.join("; ")}: the bees_get_handoff tool with full=true, or \`bees context --full\`, shows everything)\n` : ""}${lines.join("\n")}\n`
     : "";
-  return `${header.join("\n")}\n${overlapPart}${planPart}${specPart}${briefPart}${knowledgePart}${changes}${archivePart}${footer}`;
+  return `${header.join("\n")}\n${overlapPart}${planPart}${specPart}${aidlcPart}${briefPart}${knowledgePart}${changes}${archivePart}${footer}`;
 }
 
 /** One short section naming the archived conversations, newest first, so the agent knows what it can read. */
