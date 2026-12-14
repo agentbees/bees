@@ -3,7 +3,7 @@
 ## 0.1.8 (unreleased)
 
 - Overlap warnings (Pro and up): when a teammate, or you on another machine, changed the same file recently on
-  another branch, the agent hears it at edit time (Claude Code), every tool's handoff lists it at session start,
+  another branch, the agent hears it at edit time (Claude Code, Codex and Cursor), every tool's handoff lists it at session start,
   and `bees overlap` and an optional pre-commit hook (`bees overlap --git-hook`) show it before you commit.
 - Every change record now carries the git branch it was made on.
 - Windows: file paths are stored with "/" like everywhere else, workspaces resolve, the Claude plugin's MCP

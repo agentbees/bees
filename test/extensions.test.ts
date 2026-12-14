@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleClaudeHook } from "../src/claude.ts";
+import { handleCodexHook } from "../src/codex.ts";
+import { handleCursorHook } from "../src/cursor.ts";
 import {
   type BeesExtension,
   clearExtensions,
@@ -87,6 +89,23 @@ describe("the points where the core calls extensions", () => {
     expect(toolNotes({ root: repo, session: "s", tool: "claude-code", files: ["src/b.ts"] })).toBeNull();
     const out = handleClaudeHook("PostToolUse", { cwd: repo, session_id: "s", tool_name: "Edit", tool_input: { file_path: join(repo, "src/a.ts") } });
     expect(JSON.parse(out!).hookSpecificOutput.additionalContext).toBe("careful with src/a.ts");
+  });
+
+  test("tool notes reach Codex (additionalContext) and Cursor (additional_context) after an edit", () => {
+    registerExtension({ name: "noter", api: EXTENSION_API, toolNote: (c) => (c.files.includes("src/a.ts") ? `careful with ${c.files[0]}` : null) });
+    const cwd = process.cwd();
+    process.chdir(repo); // Codex starts its hooks in the session's folder
+    try {
+      const patch = "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-x\n+y\n*** End Patch";
+      const codex = handleCodexHook("PostToolUse", { cwd: repo, session_id: "c", tool_name: "apply_patch", tool_input: { command: patch } }, `patch-${Date.now()}`);
+      expect(JSON.parse(codex!).hookSpecificOutput).toEqual({ hookEventName: "PostToolUse", additionalContext: "careful with src/a.ts" });
+      expect(handleCodexHook("PostToolUse", { cwd: repo, session_id: "c", tool_name: "shell", tool_input: { command: ["ls"] } }, `ls-${Date.now()}`)).toBeUndefined();
+    } finally {
+      process.chdir(cwd);
+    }
+    const cursor = handleCursorHook("postToolUse", { cwd: repo, workspace_roots: [repo], conversation_id: "u", tool_name: "Edit", tool_input: { file_path: join(repo, "src/a.ts") } });
+    expect(JSON.parse(cursor!)).toEqual({ additional_context: "careful with src/a.ts" });
+    expect(handleCursorHook("postToolUse", { cwd: repo, workspace_roots: [repo], conversation_id: "u", tool_name: "Edit", tool_input: { file_path: join(repo, "src/b.ts") } })).toBeUndefined();
   });
 
   test("handoff sections are added to the session-start handoff", () => {

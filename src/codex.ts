@@ -16,6 +16,7 @@ import {
 } from "./hooks.ts";
 import { machineId, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
 import { beesOn } from "./global.ts";
+import { toolNotes } from "./extensions.ts";
 
 /**
  * Codex CLI adapter. Codex payloads are close to Claude Code's, with these differences
@@ -65,9 +66,15 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
       // Codex also fires this inside sub-agents with the agent's brief (agent_id set): only the person's prompts count.
       if (!duplicate && !input.agent_id) recordPrompt(root, TOOL, session, input.prompt);
       return undefined;
-    case "PostToolUse":
-      if (!duplicate) recordToolEvent(root, TOOL, session, codexToolEvent(root, input));
-      return undefined;
+    case "PostToolUse": {
+      if (duplicate) return undefined;
+      const toolEvent = codexToolEvent(root, input);
+      recordToolEvent(root, TOOL, session, toolEvent);
+      // A note from extensions for the agent (AgentBees Pro: someone else is changing the same file). Codex adds
+      // hookSpecificOutput.additionalContext to the model's context, as Claude Code does.
+      const note = toolEvent?.kind === "file_edit" && toolEvent.files?.length ? toolNotes({ root, session, tool: TOOL, files: toolEvent.files.map((f) => f.path) }) : null;
+      return note ? JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: note } }) : undefined;
+    }
     case "PreCompact":
       if (!duplicate) preCompact(root, TOOL, session, input.trigger);
       return undefined;
