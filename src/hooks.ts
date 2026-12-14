@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolName } from "./handoff.ts";
 import { mask } from "./mask.ts";
+import { toolNotes } from "./extensions.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
 import { type KiroSpec, taskLabel } from "./kiro-spec.ts";
 import { ensureDir, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
@@ -208,4 +209,44 @@ export function fileRef(root: string, path: string): FileRef {
 
 export function sessionStartOutput(additionalContext: string): string {
   return JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } });
+}
+
+
+/**
+ * After the agent changed files: what extensions want it to know (AgentBees Pro: someone else is changing the same
+ * file on another branch), or null. Each tool adapter delivers it in that tool's own format.
+ */
+export function editNote(root: string, tool: string, session: string, event: ToolEvent | null): string | null {
+  if (event?.kind !== "file_edit" || !event.files?.length) return null;
+  return toolNotes({ root, session, tool, files: event.files.map((f) => f.path) });
+}
+
+function pendingPath(root: string, tool: string, session: string): string {
+  return join(root, ".bees", "pending-notes", `${tool}-${sha(session, 12)}.txt`);
+}
+
+/** For tools that show hook output to the agent only at some events: keep a note until the next one. */
+export function holdNote(root: string, tool: string, session: string, note: string | null): void {
+  if (!note) return;
+  const path = pendingPath(root, tool, session);
+  ensureDir(join(root, ".bees", "pending-notes"));
+  let current = "";
+  try {
+    current = readFileSync(path, "utf8");
+  } catch {
+    current = "";
+  }
+  writeFileSync(path, current ? `${current}\n\n${note}` : note);
+}
+
+/** The notes held for this session (then forgotten), or null. */
+export function takeNotes(root: string, tool: string, session: string): string | null {
+  const path = pendingPath(root, tool, session);
+  try {
+    const text = readFileSync(path, "utf8");
+    unlinkSync(path);
+    return text.trim() ? text : null;
+  } catch {
+    return null;
+  }
 }

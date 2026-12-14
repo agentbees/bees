@@ -149,6 +149,7 @@ const GITIGNORE_BLOCK = [
   ".bees/kiro-sessions/",
   ".kiro/hooks/agentbees.json",
   ".bees/agy-last-prompt/",
+  ".bees/pending-notes/",
   ".bees/handoffs/*/aidlc-cursor.json",
   ".bees/handoffs/*/remote.jsonl",
   ".bees/handoffs/*/remote-brief.md",

@@ -2,7 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { loadConfig, openStore, rebuildBrief } from "./handoff.ts";
-import { base, fileRef, recordPrompt, recordToolEvent, relPath, sessionStart, type ToolEvent } from "./hooks.ts";
+import { base, editNote, fileRef, holdNote, recordPrompt, recordToolEvent, relPath, sessionStart, takeNotes, type ToolEvent } from "./hooks.ts";
 import { ensureDir, machineId, sha, truncate } from "./util.ts";
 
 /**
@@ -11,7 +11,7 @@ import { ensureDir, machineId, sha, truncate } from "./util.ts";
  * (docs/reference/kiro-ide-hook-payload.md, harness/kiro-ide/):
  *   - payload: JSON on stdin, snake_case {session_id, hook_event_name, cwd, tool_name, tool_input, tool_response};
  *   - Kiro passes a hook's stdout to the agent only for SessionStart and UserPromptSubmit (plain text,
- *     exit 0); PostToolUse and Stop output never reaches the agent, and Stop cannot block a turn in the IDE;
+ *     exit 0); PostToolUse and Stop output never reaches the agent (so edit-time notes wait for the next prompt), and Stop cannot block a turn in the IDE;
  *   - Kiro IDE 1.1.14 runs no SessionStart when a chat starts, so the first UserPromptSubmit of an unseen
  *     session starts it;
  *   - PostToolUse write/shell inputs can be empty: the written path is in the result prose
@@ -74,14 +74,18 @@ export function handleKiroHook(event: string, input: KiroHookInput): string | un
       if (claimSession(root, session)) {
         const context = start(root, session, "first prompt");
         recordPrompt(root, TOOL, session, input.prompt);
-        return context;
+        return withNotes(root, session, context);
       }
       recordPrompt(root, TOOL, session, input.prompt);
-      return briefNudge(root);
+      return withNotes(root, session, briefNudge(root));
     }
-    case "PostToolUse":
-      recordToolEvent(root, TOOL, session, kiroToolEvent(root, input));
+    case "PostToolUse": {
+      const toolEvent = kiroToolEvent(root, input);
+      recordToolEvent(root, TOOL, session, toolEvent);
+      // Kiro never shows PostToolUse output to the agent: keep the note for the next prompt, whose output it does show.
+      holdNote(root, TOOL, session, editNote(root, TOOL, session, toolEvent));
       return undefined;
+    }
     case "Stop": {
       // Kiro IDE ignores Stop output; keep a brief on disk so nothing is lost if the chat is closed.
       const { store, state } = openStore(root);
@@ -91,6 +95,13 @@ export function handleKiroHook(event: string, input: KiroHookInput): string | un
     default:
       return undefined;
   }
+}
+
+/** Notes held since the last prompt (overlap warnings from AgentBees Pro), added to what this prompt's hook says. */
+function withNotes(root: string, session: string, text: string | undefined): string | undefined {
+  const notes = takeNotes(root, TOOL, session);
+  if (!notes) return text;
+  return text ? `${text}\n\n${notes}` : notes;
 }
 
 function start(root: string, session: string, source: string): string {

@@ -7,6 +7,9 @@ import { join } from "node:path";
 import { handleClaudeHook } from "../src/claude.ts";
 import { handleCodexHook } from "../src/codex.ts";
 import { handleCursorHook } from "../src/cursor.ts";
+import { handleGeminiHook } from "../src/gemini.ts";
+import { handleAgyHook } from "../src/antigravity.ts";
+import { handleKiroHook } from "../src/kiro.ts";
 import {
   type BeesExtension,
   clearExtensions,
@@ -106,6 +109,24 @@ describe("the points where the core calls extensions", () => {
     const cursor = handleCursorHook("postToolUse", { cwd: repo, workspace_roots: [repo], conversation_id: "u", tool_name: "Edit", tool_input: { file_path: join(repo, "src/a.ts") } });
     expect(JSON.parse(cursor!)).toEqual({ additional_context: "careful with src/a.ts" });
     expect(handleCursorHook("postToolUse", { cwd: repo, workspace_roots: [repo], conversation_id: "u", tool_name: "Edit", tool_input: { file_path: join(repo, "src/b.ts") } })).toBeUndefined();
+  });
+
+  test("tool notes reach Gemini CLI, Antigravity (with the tool output) and Kiro (with the next prompt)", () => {
+    registerExtension({ name: "noter", api: EXTENSION_API, toolNote: (c) => (c.files.includes("src/a.ts") ? `careful with ${c.files[0]}` : null) });
+    const file = join(repo, "src/a.ts");
+
+    const gemini = handleGeminiHook("AfterTool", { session_id: "g", cwd: repo, tool_name: "write_file", tool_input: { file_path: file } });
+    expect(JSON.parse(gemini!).hookSpecificOutput).toEqual({ hookEventName: "AfterTool", additionalContext: "careful with src/a.ts" });
+    expect(handleGeminiHook("AfterTool", { session_id: "g", cwd: repo, tool_name: "write_file", tool_input: { file_path: join(repo, "src/b.ts") } })).toBeUndefined();
+
+    const agy = handleAgyHook("PostToolUse", { conversationId: "a", cwd: repo, workspacePaths: [repo], toolCall: { name: "edit_file", args: { Path: file } }, result: "Edited src/a.ts" });
+    expect(JSON.parse(agy!)).toEqual({ overwriteResult: "Edited src/a.ts\n\ncareful with src/a.ts" });
+    expect(handleAgyHook("PostToolUse", { conversationId: "a", cwd: repo, workspacePaths: [repo], toolCall: { name: "edit_file", args: { Path: join(repo, "src/b.ts") } } })).toBe("{}");
+
+    expect(handleKiroHook("PostToolUse", { session_id: "k", cwd: repo, tool_name: "fs_write", tool_input: { path: file, text: "y" } })).toBeUndefined();
+    const prompt = handleKiroHook("UserPromptSubmit", { session_id: "k", cwd: repo, prompt: "next step" });
+    expect(prompt).toContain("careful with src/a.ts");
+    expect(handleKiroHook("UserPromptSubmit", { session_id: "k", cwd: repo, prompt: "and again" }) ?? "").not.toContain("careful with");
   });
 
   test("handoff sections are added to the session-start handoff", () => {

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { openStore, rebuildBrief } from "./handoff.ts";
-import { base, fileRef, recordPrompt, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
+import { base, editNote, fileRef, recordPrompt, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
 import { ensureDir, machineId, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
 
@@ -16,7 +16,8 @@ import { beesOn } from "./global.ts";
  *     toolCall {id, name, args} with PascalCase args (Path, CommandLine) and an `error` string;
  *   - tools: write_file, edit_file (Path), run_command (CommandLine), read_file, call_mcp_tool;
  *   - output: SessionStart adds context with {"injectSteps":[{"systemMessage":{"systemMessage"}}]};
- *     Stop keeps the agent going with {"decision":"continue","reason"}; PostToolUse returns {}.
+ *     Stop keeps the agent going with {"decision":"continue","reason"}; PostToolUse returns {} or
+ *     {"overwriteResult"} (replaces the tool output the agent sees; it can't add a separate message).
  * Hooks install in ~/.gemini/config/hooks.json under the "agentbees" key, so they run in every
  * repo and do nothing where AgentBees is not set up.
  */
@@ -30,6 +31,7 @@ export interface AgyHookInput {
   lastUserInput?: string;
   toolCall?: { id?: string; name?: string; args?: Record<string, unknown> };
   error?: string;
+  result?: string; // PostToolUse: the tool output the agent will see
 }
 
 const TOOL = "antigravity";
@@ -46,9 +48,14 @@ export function handleAgyHook(event: string, input: AgyHookInput): string | unde
       const text = sessionStart(root, TOOL, session, "startup", { record: true });
       return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
     }
-    case "PostToolUse":
-      recordToolEvent(root, TOOL, session, agyToolEvent(root, input));
-      return "{}";
+    case "PostToolUse": {
+      const toolEvent = agyToolEvent(root, input);
+      recordToolEvent(root, TOOL, session, toolEvent);
+      // agy's PostToolUse can't inject a message, only replace the tool output (overwriteResult): keep the output
+      // and append the note, so the agent reads both.
+      const note = editNote(root, TOOL, session, toolEvent);
+      return note ? JSON.stringify({ overwriteResult: input.result ? `${input.result}\n\n${note}` : note }) : "{}";
+    }
     case "Stop":
       return stop(root, input.continuationActive, "continue");
     default:

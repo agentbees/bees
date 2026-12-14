@@ -12,7 +12,7 @@ An extension is a plain object (`BeesExtension` in [src/extensions.ts](../src/ex
 | `commands` | `bees <name> …` | Add commands; their `help` lines join `bees --help` |
 | `beforeHook(ctx)` | Before the core handles a hook event | Prepare (for example, download work from elsewhere at session start). `ctx.phase` says what the event means across tools: `start`, `prompt`, `change`, `turn-end`, `session-end`, `other` |
 | `afterHook(ctx)` | After the core handled it and wrote its output | Follow up (for example, upload changes) |
-| `toolNote(ctx)` | After the agent changed files | Return a note for the agent (Claude Code, Codex and Cursor add it to the agent's context), or `null` |
+| `toolNote(ctx)` | After the agent changed files | Return a note for the agent, or `null`. Claude Code, Codex, Cursor and Gemini CLI add it to the agent's context; Antigravity appends it to the tool output; Kiro delivers it with the next prompt |
 | `handoffSection(root)` | When the session-start handoff is built | Add a section (markdown starting with `## `) |
 | `statusLines(root)`, `doctorLines(root)` | `bees status`, `bees config`, `bees doctor` | Add lines (`doctorLines`: start each with `ok  `, `FAIL` or `info`) |
 

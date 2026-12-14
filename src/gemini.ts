@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { buildContext, loadConfig, openStore } from "./handoff.ts";
 import {
+  editNote,
   fileRef,
   preCompact,
   recordPrompt,
@@ -74,9 +75,13 @@ export function handleGeminiHook(event: string, input: GeminiHookInput): string 
       const ctx = buildContext(store, state, { tool: TOOL, session, budget: loadConfig(root).contextBudgetChars });
       return additionalContext("BeforeAgent", `The chat history was condensed. ${ctx}`);
     }
-    case "AfterTool":
-      recordToolEvent(root, TOOL, session, geminiToolEvent(root, input));
-      return undefined;
+    case "AfterTool": {
+      const toolEvent = geminiToolEvent(root, input);
+      recordToolEvent(root, TOOL, session, toolEvent);
+      // Gemini CLI appends AfterTool additionalContext to the tool result the agent sees.
+      const note = editNote(root, TOOL, session, toolEvent);
+      return note ? additionalContext("AfterTool", note) : undefined;
+    }
     case "PreCompress":
       preCompact(root, TOOL, session, input.trigger);
       markReinject(root, session);
