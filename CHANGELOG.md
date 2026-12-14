@@ -2,6 +2,9 @@
 
 ## 0.1.8 (unreleased)
 
+- Claude Code's replies are kept in the change log: at the end of each turn the agent's last reply (secrets masked,
+  up to 8,000 characters) is recorded as a `reply` next to your prompt, and the next tool's handoff shows it as
+  "Claude Code → You". Replies follow the same privacy rule as prompts when syncing.
 - Overlap warnings (Pro and up): when a teammate, or you on another machine, changed the same file recently on
   another branch, the agent hears it right after the edit (in Kiro, with your next prompt), every tool's handoff lists it at session start,
   and `bees overlap` and an optional pre-commit hook (`bees overlap --git-hook`) show it before you commit.

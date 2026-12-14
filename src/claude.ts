@@ -3,6 +3,7 @@ import {
   fileRef,
   preCompact,
   recordPrompt,
+  recordReply,
   recordToolEvent,
   relPath,
   sessionEnd,
@@ -13,6 +14,7 @@ import {
 } from "./hooks.ts";
 import { truncate } from "./util.ts";
 import { toolNotes } from "./extensions.ts";
+import { lastClaudeReply } from "./transcript.ts";
 
 /** Fields Claude Code passes to command hooks on stdin (only the ones AgentBees reads). */
 export interface ClaudeHookInput {
@@ -26,6 +28,8 @@ export interface ClaudeHookInput {
   prompt?: string; // UserPromptSubmit
   tool_name?: string;
   tool_input?: Record<string, unknown>;
+  transcript_path?: string;
+  last_assistant_message?: string; // Stop, in newer Claude Code versions
 }
 
 /** What the hook process should print to stdout (nothing when undefined). */
@@ -70,6 +74,7 @@ export function handleClaudeHook(event: string, input: ClaudeHookInput): HookOut
       preCompact(root, TOOL, session, input.trigger);
       return undefined;
     case "Stop":
+      recordReply(root, TOOL, session, input.last_assistant_message ?? (input.transcript_path ? lastClaudeReply(input.transcript_path) : undefined));
       return stop(root, input.stop_hook_active);
     case "SessionEnd":
       sessionEnd(root, TOOL, session, input.reason ?? "exit");

@@ -200,6 +200,49 @@ function toolCall(name: string, input: unknown): string {
   return `→ ${name}${main !== undefined ? ` ${str(main)}` : ` ${str(input)}`}`;
 }
 
+/**
+ * The agent's last reply in a Claude Code transcript (JSONL): the text blocks of the newest top-level
+ * assistant turn, read from the end of the file only. Undefined when there is none or the file is unreadable.
+ */
+export function lastClaudeReply(path: string): string | undefined {
+  let fd: number | undefined;
+  try {
+    const size = statSync(path).size;
+    const start = Math.max(0, size - 512 * 1024);
+    const buf = Buffer.alloc(size - start);
+    fd = openSync(path, "r");
+    readSync(fd, buf, 0, buf.length, start);
+    const lines = buf.toString("utf8").split("\n").filter((l) => l.trim());
+    if (start > 0) lines.shift(); // probably cut mid-line
+    const parts: string[] = [];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      let item: Record<string, unknown>;
+      try {
+        item = JSON.parse(lines[i]!) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      if (item.isSidechain === true || item.isMeta === true) continue;
+      if (item.type === "user") {
+        // A tool result belongs to the same turn; the person's own message ends it.
+        const content = (item.message as { content?: unknown } | undefined)?.content;
+        const toolResult = Array.isArray(content) && content.some((b) => (b as Record<string, unknown>).type === "tool_result");
+        if (toolResult) continue;
+        break;
+      }
+      if (item.type !== "assistant") continue;
+      const texts = fromClaude(item).filter((e) => e.role === "assistant").map((e) => e.text.trim()).filter(Boolean);
+      if (texts.length) parts.unshift(texts.join("\n\n"));
+      if (parts.length >= 1 && texts.length) break; // the newest text of the turn is the reply
+    }
+    return parts.length ? parts.join("\n\n") : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
 /** Claude Code: top-level "user" / "assistant" lines; sub-agent (sidechain) lines and other bookkeeping skipped. */
 export function fromClaude(item: Record<string, unknown>): Raw[] {
   if ((item.type !== "user" && item.type !== "assistant") || item.isSidechain === true || item.isMeta === true) return [];
