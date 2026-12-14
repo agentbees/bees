@@ -65,7 +65,8 @@ export function normaliseStatus(value: unknown): StepStatus {
 }
 
 function textOf(item: Record<string, unknown>): string {
-  const value = item.content ?? item.step ?? item.description ?? item.title ?? item.task ?? item.text ?? item.subject ?? item.name ?? item.task_description;
+  // A short title wins over a long description (Claude Code's TaskCreate has both: subject and description).
+  const value = item.content ?? item.step ?? item.subject ?? item.title ?? item.description ?? item.task ?? item.text ?? item.name ?? item.task_description;
   return typeof value === "string" ? value.trim() : "";
 }
 
@@ -174,8 +175,9 @@ export function recordPlanTool(root: string, tool: string, session: string, name
   if (!isPlanTool(name)) return false;
   const { store, state } = openStore(root);
   const saved = currentPlan(store.dir);
-  // A plan continues across sessions and tools only through the incremental tools; a whole list replaces it.
-  const previous = saved?.steps ?? [];
+  // Incremental task tools (Claude Code's TaskCreate / TaskUpdate) number tasks from 1 in every session, so a new
+  // session starts a new list instead of overwriting the last session's tasks; a whole list always replaces it.
+  const previous = saved && (saved.session === session || WHOLE_LIST_TOOLS.has(name!)) ? saved.steps : [];
   const steps = nextPlan(name!, (input && typeof input === "object" ? input : {}) as Record<string, unknown>, response, previous);
   if (steps === null) return true;
   const text = planText(steps);

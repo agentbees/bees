@@ -248,3 +248,20 @@ describe("phase 0 and 8: stats and import", () => {
     }
   });
 });
+
+describe("Claude Code task tools", () => {
+  test("each session's TaskCreate list starts fresh, uses the short subject, and ToolSearch is not logged", () => {
+    const root = beesRepo();
+    const create = (session: string, id: string, subject: string) =>
+      handleClaudeHook("PostToolUse", { session_id: session, cwd: root, tool_name: "TaskCreate", tool_input: { subject, description: `A long description of ${subject}` }, tool_response: { task: { id } } });
+    create("s1", "1", "Write tests");
+    create("s1", "2", "Update docs");
+    handleClaudeHook("PostToolUse", { session_id: "s1", cwd: root, tool_name: "ToolSearch", tool_input: { query: "select:TaskCreate" } });
+    create("s2", "1", "Check rounding");
+    handleClaudeHook("PostToolUse", { session_id: "s2", cwd: root, tool_name: "TaskUpdate", tool_input: { taskId: "1", status: "completed" } });
+    const plans = kinds(root, "plan");
+    expect(plans.at(-1)!.text).toBe("[x] Check rounding");
+    expect(plans[1]!.text).toBe("[ ] Write tests\n[ ] Update docs");
+    expect(records(root).some((r) => r.summary.includes("ToolSearch"))).toBe(false);
+  });
+});

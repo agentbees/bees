@@ -8,6 +8,8 @@
     "<Tool> → You". Replies follow the same privacy rule as prompts when syncing.
   - **Plans:** each tool's task list (TodoWrite / TaskCreate, update_plan, write_todos, Cursor's todos, Kiro's
     todo_list) is recorded whenever it changes, and the handoff opens with it as a checklist.
+    Claude Code loads its task tools itself (ToolSearch), so no setting is needed; each session's TaskCreate list
+    starts fresh and is recorded by its short titles.
   - **Decisions:** `DECISION(id)` / `RATIONALE(id)` / `STATUS(id)` lines in replies become decisions;
     `bees init --decisions` teaches every tool to write them. Your answers to the agent's questions are recorded
     as decisions, and a short reply ("yes, do it") keeps the request it answers.
