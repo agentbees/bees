@@ -1,10 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
-import { fileRef, preCompact, recordPrompt, recordToolEvent, relPath, sessionEnd, sessionStart, stop, type ToolEvent } from "./hooks.ts";
+import { fileRef, preCompact, recordPrompt, recordReply, recordToolEvent, relPath, sessionEnd, sessionStart, stop, type ToolEvent } from "./hooks.ts";
 import { truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { toolNotes } from "./extensions.ts";
+import { lastReply } from "./transcript.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordShellChanges, recordStopped } from "./turnend.ts";
 
 /**
  * Cursor adapter (Cursor IDE and the `agent` CLI share hooks.json). Facts from AI-DLC's measured
@@ -31,6 +35,10 @@ export interface CursorHookInput {
   source?: string;
   prompt?: string; // beforeSubmitPrompt
   user_message?: string;
+  tool_output?: unknown;
+  status?: string; // stop: completed | aborted | error
+  text?: string; // afterAgentResponse: the agent's reply
+  transcript_path?: string | null;
 }
 
 const TOOL = "cursor";
@@ -43,11 +51,13 @@ export function handleCursorHook(event: string, input: CursorHookInput): string 
   const session = truncate(input.conversation_id || input.session_id || "unknown", 64);
   switch (event) {
     case "sessionStart":
+      baselineFiles(root, session);
       return JSON.stringify({ additional_context: sessionStart(root, TOOL, session, input.source, { record: true }) });
     case "beforeSubmitPrompt":
       recordPrompt(root, TOOL, session, input.prompt ?? input.user_message);
       return JSON.stringify({ continue: true });
     case "postToolUse": {
+      if (recordPlanTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_output) || recordQuestionTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_output)) return undefined;
       const toolEvent = cursorToolEvent(root, input);
       recordToolEvent(root, TOOL, session, toolEvent);
       // A note from extensions for the agent (AgentBees Pro: someone else is changing the same file). Cursor injects
@@ -60,10 +70,17 @@ export function handleCursorHook(event: string, input: CursorHookInput): string 
       recordToolEvent(root, TOOL, session, event ? { ...event, summary: `${event.summary} (failed)`, files: [] } : null);
       return undefined;
     }
+    case "afterAgentResponse":
+      recordReply(root, TOOL, session, input.text);
+      return undefined;
     case "preCompact":
       preCompact(root, TOOL, session);
       return undefined;
     case "stop": {
+      // afterAgentResponse normally carries the reply; the transcript is the fallback (an identical reply is skipped).
+      recordReply(root, TOOL, session, lastReply(TOOL, input.transcript_path));
+      recordShellChanges(root, TOOL, session);
+      if (input.status === "error") recordStopped(root, TOOL, session, "error");
       const answer = stop(root, false);
       return answer ? JSON.stringify({ followup_message: JSON.parse(answer).reason }) : undefined;
     }

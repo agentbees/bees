@@ -15,6 +15,8 @@ export type Kind =
   | "session_end"
   | "prompt"
   | "reply"
+  | "plan"
+  | "summary"
   | "decision";
 
 export interface FileRef {

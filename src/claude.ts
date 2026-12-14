@@ -15,6 +15,9 @@ import {
 import { truncate } from "./util.ts";
 import { toolNotes } from "./extensions.ts";
 import { lastClaudeReply } from "./transcript.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordCompactSummary, recordShellChanges, recordStopped, recordSummaryText } from "./turnend.ts";
 
 /** Fields Claude Code passes to command hooks on stdin (only the ones AgentBees reads). */
 export interface ClaudeHookInput {
@@ -28,8 +31,12 @@ export interface ClaudeHookInput {
   prompt?: string; // UserPromptSubmit
   tool_name?: string;
   tool_input?: Record<string, unknown>;
+  tool_response?: unknown;
   transcript_path?: string;
   last_assistant_message?: string; // Stop, in newer Claude Code versions
+  compact_summary?: string; // PostCompact
+  error?: string; // StopFailure: rate_limit | billing_error | server_error | max_output_tokens | …
+  error_details?: string;
 }
 
 /** What the hook process should print to stdout (nothing when undefined). */
@@ -59,11 +66,14 @@ export function handleClaudeHook(event: string, input: ClaudeHookInput): HookOut
   const session = truncate(input.session_id || "unknown", 64);
   switch (event) {
     case "SessionStart":
+      baselineFiles(root, session);
+      if (input.source === "compact") recordCompactSummary(root, TOOL, session, input.transcript_path);
       return sessionStartOutput(sessionStart(root, TOOL, session, input.source, { record: true }));
     case "UserPromptSubmit":
       recordPrompt(root, TOOL, session, input.prompt);
       return undefined;
     case "PostToolUse": {
+      if (recordPlanTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response) || recordQuestionTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response)) return undefined;
       const event = claudeToolEvent(root, input);
       recordToolEvent(root, TOOL, session, event);
       // A note from extensions for the agent (AgentBees Pro: someone else is changing the same file).
@@ -75,7 +85,16 @@ export function handleClaudeHook(event: string, input: ClaudeHookInput): HookOut
       return undefined;
     case "Stop":
       recordReply(root, TOOL, session, input.last_assistant_message ?? (input.transcript_path ? lastClaudeReply(input.transcript_path) : undefined));
+      if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
       return stop(root, input.stop_hook_active);
+    case "PostCompact":
+      recordSummaryText(root, TOOL, session, input.compact_summary);
+      return undefined;
+    case "StopFailure":
+      // The turn ended on an API error (usage limit, billing, server): the handoff is already on disk.
+      recordShellChanges(root, TOOL, session);
+      recordStopped(root, TOOL, session, input.error ?? "error", input.error_details);
+      return undefined;
     case "SessionEnd":
       sessionEnd(root, TOOL, session, input.reason ?? "exit");
       return undefined;

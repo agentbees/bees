@@ -1,3 +1,4 @@
+import { latestPlanRecord, planSection } from "./plan.ts";
 import { join } from "node:path";
 import { importAidlcDecisions } from "./aidlc-audit.ts";
 import { findSpec, headings, type KiroSpec, readSpec, taskLabel } from "./kiro-spec.ts";
@@ -96,11 +97,21 @@ export function ago(iso: string): string {
   return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 }
 
+/** What buildContext left out to stay within its budget (for bees handoff --dry-run). */
+export interface ContextReport {
+  changes?: number;
+  shown?: number;
+  shortened?: number;
+  dropped?: number;
+  briefTrimmed?: boolean;
+  plan?: boolean;
+}
+
 /** The text a session-start hook injects: brief + every change since, within the size budget. */
 export function buildContext(
   store: Store,
   state: AidlcState,
-  opts: { tool: string; session: string; budget: number; lockWarning?: string },
+  opts: { tool: string; session: string; budget: number; lockWarning?: string; report?: ContextReport },
 ): string {
   // With Team sync, another machine may hold a newer brief and later changes: use whichever brief is
   // newer, then every local and remote change after it, in time order.
@@ -157,6 +168,9 @@ export function buildContext(
   // Sections from extensions (AgentBees Pro: files this branch changed that others are also changing).
   const overlapPart = handoffSections(store.root);
   budget -= overlapPart.length;
+  // The newest task plan (any tool, any machine): where the work stopped, as a checklist.
+  const planPart = planSection(latestPlanRecord([...store.records(), ...store.remoteRecords()]), ago);
+  budget -= planPart.length;
   let briefPart = briefText;
   if (briefPart.length > budget * 0.5) briefPart = `${briefPart.slice(0, Math.floor(budget * 0.5))}\n…(brief trimmed)\n`;
   budget -= briefPart.length;
@@ -165,10 +179,11 @@ export function buildContext(
     shortened ? `${shortened} older prompt${shortened === 1 ? "" : "s"}/decision${shortened === 1 ? "" : "s"} shortened` : "",
     dropped ? `${dropped} older change${dropped === 1 ? "" : "s"} omitted` : "",
   ].filter(Boolean);
+  if (opts.report) Object.assign(opts.report, { changes: since.length, shown: lines.length, shortened, dropped, briefTrimmed: briefPart !== briefText, plan: planPart.length > 0 });
   const changes = lines.length
     ? `\n## Changes since the brief\n\n${notes.length ? `(${notes.join("; ")}: the bees_get_handoff tool with full=true, or \`bees context --full\`, shows everything)\n` : ""}${lines.join("\n")}\n`
     : "";
-  return `${header.join("\n")}\n${overlapPart}${specPart}${briefPart}${knowledgePart}${changes}${archivePart}${footer}`;
+  return `${header.join("\n")}\n${overlapPart}${planPart}${specPart}${briefPart}${knowledgePart}${changes}${archivePart}${footer}`;
 }
 
 /** One short section naming the archived conversations, newest first, so the agent knows what it can read. */
@@ -225,7 +240,7 @@ export function formatChange(record: ChangeRecord, short = false): string {
   const elsewhere = record.machine !== machineId() && record.tool !== "aidlc" ? " (another machine)" : "";
   const who = `${record.kind === "prompt" ? `You → ${toolName(record.tool)}` : record.kind === "reply" ? `${toolName(record.tool)} → You` : toolName(record.tool)}${elsewhere}`;
   const head = `- ${time} ${who}${where}: `;
-  if (!record.text || short) return `${head}${record.summary}`;
+  if (!record.text || short || record.kind === "plan") return `${head}${record.summary}`;
   const body = record.text
     .split("\n")
     .map((line) => `    ${line}`)

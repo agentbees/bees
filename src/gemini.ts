@@ -7,6 +7,7 @@ import {
   fileRef,
   preCompact,
   recordPrompt,
+  recordReply,
   recordToolEvent,
   relPath,
   sessionEnd,
@@ -16,6 +17,10 @@ import {
 } from "./hooks.ts";
 import { ensureDir, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
+import { lastReply } from "./transcript.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordShellChanges } from "./turnend.ts";
 
 /**
  * Gemini CLI adapter (hooks from v0.26.0). Differences from Claude Code that matter here:
@@ -38,6 +43,8 @@ export interface GeminiHookInput {
   trigger?: string; // PreCompress: auto | manual
   stop_hook_active?: boolean; // AfterAgent
   prompt?: string; // BeforeAgent
+  prompt_response?: string; // AfterAgent: the agent's final answer for the turn
+  transcript_path?: string;
   tool_name?: string;
   tool_input?: Record<string, unknown>;
   tool_response?: { error?: unknown } & Record<string, unknown>;
@@ -67,6 +74,7 @@ export function handleGeminiHook(event: string, input: GeminiHookInput): string 
   switch (event) {
     case "SessionStart":
       clearReinject(root, session);
+      baselineFiles(root, session);
       return additionalContext("SessionStart", sessionStart(root, TOOL, session, input.source, { record: true }));
     case "BeforeAgent": {
       recordPrompt(root, TOOL, session, input.prompt);
@@ -76,6 +84,7 @@ export function handleGeminiHook(event: string, input: GeminiHookInput): string 
       return additionalContext("BeforeAgent", `The chat history was condensed. ${ctx}`);
     }
     case "AfterTool": {
+      if (recordPlanTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response) || recordQuestionTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response)) return undefined;
       const toolEvent = geminiToolEvent(root, input);
       recordToolEvent(root, TOOL, session, toolEvent);
       // Gemini CLI appends AfterTool additionalContext to the tool result the agent sees.
@@ -87,6 +96,8 @@ export function handleGeminiHook(event: string, input: GeminiHookInput): string 
       markReinject(root, session);
       return undefined;
     case "AfterAgent":
+      recordReply(root, TOOL, session, input.prompt_response ?? lastReply(TOOL, input.transcript_path));
+      if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
       return stop(root, input.stop_hook_active, "deny");
     case "SessionEnd":
       sessionEnd(root, TOOL, session, input.reason ?? "exit");

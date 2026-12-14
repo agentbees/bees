@@ -2,9 +2,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { openStore, rebuildBrief } from "./handoff.ts";
-import { base, editNote, fileRef, recordPrompt, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
+import { base, editNote, fileRef, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
 import { ensureDir, machineId, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
+import { lastReply } from "./transcript.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordShellChanges, recordStopped } from "./turnend.ts";
 
 /**
  * Antigravity CLI (`agy`) adapter, from https://antigravity.google/docs/hooks/.
@@ -32,6 +36,8 @@ export interface AgyHookInput {
   toolCall?: { id?: string; name?: string; args?: Record<string, unknown> };
   error?: string;
   result?: string; // PostToolUse: the tool output the agent will see
+  transcriptPath?: string; // Stop: the conversation so far
+  terminationReason?: string; // Stop: ERROR | MAX_TOKEN_BUDGET_EXCEEDED | USER_CANCELED | NO_TOOL_CALL | …
 }
 
 const TOOL = "antigravity";
@@ -45,10 +51,12 @@ export function handleAgyHook(event: string, input: AgyHookInput): string | unde
   switch (event) {
     case "SessionStart": {
       closePreviousSession(root, session);
+      baselineFiles(root, session);
       const text = sessionStart(root, TOOL, session, "startup", { record: true });
       return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
     }
     case "PostToolUse": {
+      if (recordPlanTool(root, TOOL, session, input.toolCall?.name, input.toolCall?.args, input.result) || recordQuestionTool(root, TOOL, session, input.toolCall?.name, input.toolCall?.args, input.result)) return "{}";
       const toolEvent = agyToolEvent(root, input);
       recordToolEvent(root, TOOL, session, toolEvent);
       // agy's PostToolUse can't inject a message, only replace the tool output (overwriteResult): keep the output
@@ -57,6 +65,11 @@ export function handleAgyHook(event: string, input: AgyHookInput): string | unde
       return note ? JSON.stringify({ overwriteResult: input.result ? `${input.result}\n\n${note}` : note }) : "{}";
     }
     case "Stop":
+      if (!input.continuationActive) {
+        recordReply(root, TOOL, session, lastReply(TOOL, input.transcriptPath));
+        recordShellChanges(root, TOOL, session);
+        if (input.terminationReason === "ERROR" || input.terminationReason === "MAX_TOKEN_BUDGET_EXCEEDED") recordStopped(root, TOOL, session, input.terminationReason, input.error);
+      }
       return stop(root, input.continuationActive, "continue");
     default:
       return undefined;

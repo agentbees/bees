@@ -38,6 +38,7 @@
     "dist/bees.js",
     "dist/sdk.js",
     "src/",
+    "schema/",
     "README.md",
     "LICENSE"
   ],

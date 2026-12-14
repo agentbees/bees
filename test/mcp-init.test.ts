@@ -65,7 +65,7 @@ describe("init", () => {
     expect(merged.model).toBe("opus");
     const commands = merged.hooks!.PostToolUse!.flatMap((e) => e.hooks.map((h) => h.command));
     expect(commands).toEqual(["my-linter", "/new/bees hook claude PostToolUse"]);
-    expect(Object.keys(merged.hooks!)).toEqual(["PostToolUse", "SessionStart", "UserPromptSubmit", "PreCompact", "Stop", "SessionEnd"]);
+    expect(Object.keys(merged.hooks!)).toEqual(["PostToolUse", "SessionStart", "UserPromptSubmit", "PreCompact", "Stop", "StopFailure", "PostCompact", "SessionEnd"]);
   });
 
   test("writes config, gitignore, hooks and MCP, and is safe to run twice", () => {
