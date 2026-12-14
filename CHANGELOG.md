@@ -2,9 +2,26 @@
 
 ## 0.1.8 (unreleased)
 
-- Claude Code's replies are kept in the change log: at the end of each turn the agent's last reply (secrets masked,
-  up to 8,000 characters) is recorded as a `reply` next to your prompt, and the next tool's handoff shows it as
-  "Claude Code → You". Replies follow the same privacy rule as prompts when syncing.
+- The handoff survives a stopped agent, in all six tools:
+  - **Replies:** the agent's last reply of each turn is recorded (secrets masked, up to 8,000 characters) in Claude
+    Code, Codex, Gemini CLI, Cursor, Kiro and Antigravity, and the next tool's handoff shows it as
+    "<Tool> → You". Replies follow the same privacy rule as prompts when syncing.
+  - **Plans:** each tool's task list (TodoWrite / TaskCreate, update_plan, write_todos, Cursor's todos, Kiro's
+    todo_list) is recorded whenever it changes, and the handoff opens with it as a checklist.
+  - **Decisions:** `DECISION(id)` / `RATIONALE(id)` / `STATUS(id)` lines in replies become decisions;
+    `bees init --decisions` teaches every tool to write them. Your answers to the agent's questions are recorded
+    as decisions, and a short reply ("yes, do it") keeps the request it answers.
+  - **Nothing lost:** files changed by shell commands are caught at the end of each turn; compaction summaries
+    are kept; a turn that ended on a usage limit or error is recorded as where the work stopped.
+- Stronger masking (`.env`-style secret assignments, JWTs and more token formats); secret files (`.env`, keys,
+  credentials) never enter file lists.
+- `bees handoff <tool> --dry-run` shows exactly what the next tool receives and what was trimmed or masked;
+  `bees handoff <tool> --open` starts that tool here with the handoff loaded.
+- `bees import --from claude-code|codex|gemini-cli` brings in sessions from before AgentBees was set up
+  (read-only). `bees export` prints the handoff in the published format (`schema/handoff-v1.schema.json`).
+- `bees stats`: how often work moved between tools and machines in this repo, from the local change log.
+- New hooks: Claude Code StopFailure and PostCompact, Codex PostCompact, Cursor afterAgentResponse. Run
+  `bees init` again (or `bees init --global`) to add them.
 - Overlap warnings (Pro and up): when a teammate, or you on another machine, changed the same file recently on
   another branch, the agent hears it right after the edit (in Kiro, with your next prompt), every tool's handoff lists it at session start,
   and `bees overlap` and an optional pre-commit hook (`bees overlap --git-hook`) show it before you commit.

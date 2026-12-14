@@ -2,8 +2,11 @@ import { existsSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { loadConfig, openStore, rebuildBrief } from "./handoff.ts";
-import { base, editNote, fileRef, holdNote, recordPrompt, recordToolEvent, relPath, sessionStart, takeNotes, type ToolEvent } from "./hooks.ts";
+import { base, editNote, fileRef, holdNote, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, takeNotes, type ToolEvent } from "./hooks.ts";
 import { ensureDir, machineId, sha, truncate } from "./util.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordShellChanges, recordSummaryText } from "./turnend.ts";
 
 /**
  * Kiro adapter: Kiro IDE 1.x and Kiro CLI on its v3 engine (both run `.kiro/hooks/*.json`
@@ -30,6 +33,8 @@ export interface KiroHookInput {
   tool_name?: string;
   tool_input?: Record<string, unknown>;
   tool_response?: unknown;
+  last_assistant_message?: string; // Stop
+  summary?: string; // PostCompact (Kiro CLI 3.1+)
 }
 
 const TOOL = "kiro";
@@ -80,6 +85,7 @@ export function handleKiroHook(event: string, input: KiroHookInput): string | un
       return withNotes(root, session, briefNudge(root));
     }
     case "PostToolUse": {
+      if (recordPlanTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response) || recordQuestionTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response)) return undefined;
       const toolEvent = kiroToolEvent(root, input);
       recordToolEvent(root, TOOL, session, toolEvent);
       // Kiro never shows PostToolUse output to the agent: keep the note for the next prompt, whose output it does show.
@@ -87,11 +93,17 @@ export function handleKiroHook(event: string, input: KiroHookInput): string | un
       return undefined;
     }
     case "Stop": {
+      recordReply(root, TOOL, session, input.last_assistant_message);
+      recordShellChanges(root, TOOL, session);
       // Kiro IDE ignores Stop output; keep a brief on disk so nothing is lost if the chat is closed.
       const { store, state } = openStore(root);
       if (!store.brief() && store.head().seq >= 5) rebuildBrief(store, state, { tool: TOOL, session });
       return undefined;
     }
+    case "PostCompact":
+      // Kiro CLI 3.1+: the summary of the condensed chat.
+      recordSummaryText(root, TOOL, session, input.summary);
+      return undefined;
     default:
       return undefined;
   }
@@ -106,6 +118,7 @@ function withNotes(root: string, session: string, text: string | undefined): str
 
 function start(root: string, session: string, source: string): string {
   closePreviousSession(root, session);
+  baselineFiles(root, session);
   return sessionStart(root, TOOL, session, source, { record: true });
 }
 

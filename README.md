@@ -126,6 +126,12 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees status` | Work item, AI-DLC stage, changes since the brief, lock owner |
 | `bees context [--full]` | Print what a new session would receive; `--full` lifts the size limit |
 | `bees handoff <tool> [--rebuild]` | Safe-point check, optional automatic brief, release the lock, next steps |
+| `bees handoff <tool> --dry-run` | Exactly what that tool would receive, and what was trimmed, left out or masked |
+| `bees handoff <tool> --open` | Start that tool here with the handoff loaded (its own documented command line) |
+| `bees import --from <tool> [--latest\|--session <id>] [--dry-run]` | Bring in sessions from before AgentBees was set up, read-only (`claude-code`, `codex`, `gemini-cli`) |
+| `bees export` | The handoff as JSON, in the published format ([schema/handoff-v1.schema.json](schema/handoff-v1.schema.json), [docs/handoff-format.md](docs/handoff-format.md)) |
+| `bees stats [--json]` | How often work moved between tools and machines in this repo, read from the local log |
+| `bees init --decisions` | Teach every tool to state decisions as `DECISION(id)` lines (a marked block in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.kiro/steering/agentbees.md`) |
 | `bees brief --rebuild` | Brief from AI-DLC state and the change log, keeping the agent's earlier notes |
 | `bees brief --save` | Brief from JSON on stdin (`where`, `decisions`, `rejected`, `questions`, `next`) |
 | `bees search <words>` | Search the project knowledge, every archived conversation and the change log |
@@ -144,6 +150,30 @@ Every prompt you send is recorded **in full** (secrets masked), and AI-DLC's own
 rejections with your reply, answered questions, plan approvals, review verdicts, scope changes, learned rules) are
 copied in full from its audit trail. The next agent sees them in the handoff; `bees context --full` shows
 everything with no size limit.
+
+## The handoff survives a stopped agent
+
+Nothing has to run when an agent stops: the hooks record as you work, so when a tool hits its usage limit, crashes
+or you simply switch, the handoff is already on disk.
+
+| What is recorded | Claude Code | Codex | Gemini CLI | Cursor | Kiro | Antigravity CLI |
+| --- | --- | --- | --- | --- | --- | --- |
+| Your prompts | Yes | Yes | Yes | Yes | Yes | Yes |
+| The agent's reply each turn | Yes | Yes | Yes | Yes (`afterAgentResponse`) | When Kiro sends it | Yes (transcript) |
+| Task plan, as a checklist | `TodoWrite`, `TaskCreate`/`TaskUpdate` | `update_plan` | `write_todos` | todo tool | `todo_list` (Kiro CLI 2) | not documented |
+| Your answers to its questions | `AskUserQuestion` | `request_user_input` | `ask_user` | not hookable yet | no question tool | `ask_question` (when answered) |
+| `DECISION(id)` lines in replies | Yes | Yes | Yes | Yes | Yes | Yes |
+| Files changed by shell commands | Turn end | Turn end | Turn end | Turn end | Turn end | Turn end |
+| Compaction summary | `PostCompact` | `PostCompact` (rollout) | no summary sent | no summary sent | `PostCompact` (Kiro CLI 3.1+) | no event |
+| Stopped on a usage limit or error | `StopFailure` | not sent | not sent | `stop` status error | not sent | `terminationReason` |
+
+How each was checked: Claude Code and Kiro: live runs; all six: hook-payload tests (`test/parity.test.ts`) and the
+end-to-end run in the AgentBees repo. Where a tool's documentation doesn't name a field, AgentBees reads it loosely
+and records nothing rather than guessing.
+
+`bees init --decisions` adds a short, marked block to each tool's instruction file asking the agent to state settled
+decisions as `DECISION(id)`, `RATIONALE(id)` and `STATUS(id)` lines; text outside the block is never touched.
+A short reply such as "yes, do it" is recorded with the request it answers.
 
 ## Nothing is lost: full conversations and project knowledge
 

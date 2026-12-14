@@ -7,6 +7,7 @@ import {
   fileRef,
   preCompact,
   recordPrompt,
+  recordReply,
   recordToolEvent,
   relPath,
   sessionStart,
@@ -17,6 +18,10 @@ import {
 import { machineId, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { toolNotes } from "./extensions.ts";
+import { lastReply } from "./transcript.ts";
+import { recordPlanTool } from "./plan.ts";
+import { recordQuestionTool } from "./decisions.ts";
+import { baselineFiles, recordCompactSummary, recordShellChanges, recordStopped, recordSummaryText } from "./turnend.ts";
 
 /**
  * Codex CLI adapter. Codex payloads are close to Claude Code's, with these differences
@@ -45,6 +50,8 @@ export interface CodexHookInput {
   transcript_path?: string | null;
   stop_hook_active?: boolean;
   prompt?: string; // UserPromptSubmit
+  last_assistant_message?: string | null; // Stop
+  tool_response?: unknown;
 }
 
 const TOOL = "codex";
@@ -59,7 +66,10 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
   const duplicate = seenBefore(root, `${event}\n${raw}`);
   switch (event) {
     case "SessionStart": {
-      if (!duplicate) closePreviousSession(root, session);
+      if (!duplicate) {
+        closePreviousSession(root, session);
+        baselineFiles(root, session);
+      }
       return sessionStartOutput(sessionStart(root, TOOL, session, input.source, { record: !duplicate }));
     }
     case "UserPromptSubmit":
@@ -68,6 +78,7 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
       return undefined;
     case "PostToolUse": {
       if (duplicate) return undefined;
+      if (recordPlanTool(root, TOOL, session, input.tool_name, input.tool_input) || recordQuestionTool(root, TOOL, session, input.tool_name, input.tool_input, input.tool_response)) return undefined;
       const toolEvent = codexToolEvent(root, input);
       recordToolEvent(root, TOOL, session, toolEvent);
       // A note from extensions for the agent (AgentBees Pro: someone else is changing the same file). Codex adds
@@ -78,7 +89,15 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
     case "PreCompact":
       if (!duplicate) preCompact(root, TOOL, session, input.trigger);
       return undefined;
+    case "PostCompact":
+      // The summary is in the rollout file's newest "compacted" item.
+      if (!duplicate) recordCompactSummary(root, TOOL, session, input.transcript_path);
+      return undefined;
     case "Stop":
+      if (!duplicate && !input.agent_id) {
+        recordReply(root, TOOL, session, input.last_assistant_message ?? lastReply(TOOL, input.transcript_path));
+        if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
+      }
       return stop(root, input.stop_hook_active);
     default:
       return undefined;

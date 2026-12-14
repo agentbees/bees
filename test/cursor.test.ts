@@ -98,7 +98,7 @@ describe("bees init --cursor", () => {
     expect(hooks.hooks.sessionStart).toHaveLength(1);
     const mcp = JSON.parse(readFileSync(join(home, "mcp.json"), "utf8"));
     expect(Object.keys(mcp.mcpServers)).toEqual(["linear", "bees"]);
-    expect(cursorHooksInstalled()).toHaveLength(7);
+    expect(cursorHooksInstalled()).toHaveLength(8);
     delete process.env.BEES_CURSOR_HOME;
   });
 

@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolName } from "./handoff.ts";
-import { mask } from "./mask.ts";
+import { isSecretFile, mask } from "./mask.ts";
 import { toolNotes } from "./extensions.ts";
+import { answeredRequest, recordDecisionsFrom } from "./decisions.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
 import { type KiroSpec, taskLabel } from "./kiro-spec.ts";
 import { ensureDir, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
@@ -62,6 +63,8 @@ export function recordToolEvent(root: string, tool: string, session: string, eve
   const { store, state } = openStore(root);
   store.heartbeat(session);
   if (event) {
+    // Secret files (.env, keys, credentials) never enter file lists: no hash, nothing for sync to carry.
+    if (event.files?.length) event = { ...event, files: event.files.filter((f) => !isSecretFile(f.path)) };
     recordStageMove(store, tool, session, state.stageSlug, state.stage);
     store.append({
       ...base(tool, session, event.kind, event.summary, state.stageSlug),
@@ -111,7 +114,9 @@ export function recordPrompt(root: string, tool: string, session: string, prompt
   if (!words) return;
   const { store, state } = openStore(root);
   const masked = mask(words);
-  store.append({ ...base(tool, session, "prompt", masked, state.stageSlug), text: masked });
+  // A short reply ("yes, do it", "option 2") means nothing alone: keep the request it answers with it.
+  const answers = answeredRequest(store.records(), session, masked);
+  store.append({ ...base(tool, session, "prompt", masked, state.stageSlug), text: answers ? `${masked}\n\n(in answer to:\n${answers})` : masked });
 }
 
 /** Longest agent reply kept in the change log; longer ones are cut with a note (the archive keeps them whole). */
@@ -131,6 +136,7 @@ export function recordReply(root: string, tool: string, session: string, reply: 
   const last = store.records().filter((r) => r.session === session && (r.kind === "reply" || r.kind === "prompt")).at(-1);
   if (last?.kind === "reply" && last.text === masked) return;
   store.append({ ...base(tool, session, "reply", masked, state.stageSlug), text: masked });
+  recordDecisionsFrom(root, tool, session, words);
 }
 
 export function preCompact(root: string, tool: string, session: string, trigger?: string): void {

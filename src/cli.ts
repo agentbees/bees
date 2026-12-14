@@ -1,3 +1,8 @@
+import { importSessions, IMPORTABLE } from "./import.ts";
+import { exportHandoff } from "./format.ts";
+import { openInTool, previewHandoff } from "./open.ts";
+import { statsReport } from "./stats.ts";
+import { installDecisionSnippet } from "./decisions.ts";
 import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
@@ -49,7 +54,9 @@ Usage:
                                         --codex / --gemini / --agy also install that tool's hooks and
                                         MCP server for your user (~/.codex, ~/.gemini, ~/.gemini/config);
                                         --kiro adds .kiro/hooks/agentbees.json and ~/.kiro MCP;
-                                        --cursor installs ~/.cursor/hooks.json and mcp.json entries
+                                        --cursor installs ~/.cursor/hooks.json and mcp.json entries;
+                                        --decisions teaches every tool to state DECISION(id) lines
+                                        (a marked block in CLAUDE.md, AGENTS.md, GEMINI.md, .kiro/steering)
   bees init --global [--auto-enable] [--only claude,codex,...] [--no-mcp]
                                         Set up every installed coding tool once for your user (Claude Code
                                         hooks in ~/.claude/settings.json, plus Codex, Gemini CLI, Antigravity,
@@ -60,8 +67,16 @@ Usage:
                                         Turn auto-enable on or off for every git repo, or leave one out
   bees status                           Show the work item, stage, changes since the brief, lock
   bees context [--tool <tool>] [--full] Print the handoff a new session would receive (--full: no size limit)
-  bees handoff <tool> [--rebuild]       Prepare to continue in another tool
-                                        (claude-code, codex, kiro, cursor, gemini-cli, antigravity)
+  bees handoff <tool> [--rebuild] [--dry-run] [--open]
+                                        Prepare to continue in another tool
+                                        (claude-code, codex, kiro, cursor, gemini-cli, antigravity);
+                                        --dry-run prints exactly what it receives and what was left out,
+                                        --open starts it here with the handoff loaded
+  bees import --from <tool> [--latest | --session <id>] [--dry-run]
+                                        Bring in sessions from before AgentBees was set up (read-only;
+                                        claude-code, codex, gemini-cli)
+  bees export                           Print the handoff as JSON (schema/handoff-v1.schema.json)
+  bees stats [--json]                   How often work moved between tools and machines here (local only)
   bees brief --rebuild                  Write a brief from AI-DLC state and the change log
   bees brief --save                     Write a brief from JSON on stdin
                                         {"where","decisions","rejected","questions","next"}
@@ -124,6 +139,7 @@ const START_EVENTS = new Set([
 /** End of a turn or session. */
 const END_EVENTS = new Set([
   "claude:Stop",
+  "claude:StopFailure",
   "claude:SessionEnd",
   "codex:Stop",
   "gemini:AfterAgent",
@@ -150,13 +166,13 @@ function phaseOf(tool: string, event: string): HookContext["phase"] {
 }
 
 /** Commands AgentBees Pro adds; without it they explain where to get it. */
-const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap"]);
+const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap", "encryption"]);
 
 function help(): string {
   const more = extensionHelp();
   return more
     ? `${CORE_HELP}${more}`
-    : `${CORE_HELP}\nAgentBees Pro adds: bees login, sync, board, overlap (several machines and teammates). https://agentbees.ai\n`;
+    : `${CORE_HELP}\nAgentBees Pro adds: bees login, sync, board, overlap, encryption (several machines and teammates). https://agentbees.ai\n`;
 }
 
 function commandContext(): CommandContext {
@@ -285,6 +301,8 @@ export async function main(argv: string[]): Promise<number> {
         kiro: args.includes("--kiro"),
         cursor: args.includes("--cursor"),
       });
+      // Opt in: teach every tool to state decisions as DECISION(id) lines, in a marked block of its instruction file.
+      if (args.includes("--decisions")) report.lines.push(...installDecisionSnippet(root));
       process.stdout.write(`AgentBees set up in ${root}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
       process.stdout.write("Next: open any supported coding tool here. The handoff loads at session start.\n");
       process.stdout.write(commercialNotice());
@@ -340,12 +358,28 @@ export async function main(argv: string[]): Promise<number> {
     case "handoff": {
       const target = args.find((a) => !a.startsWith("--"));
       if (!target) {
-        process.stderr.write("Usage: bees handoff <tool> [--rebuild]\n");
+        process.stderr.write("Usage: bees handoff <tool> [--rebuild] [--dry-run] [--open]\n");
         return 1;
+      }
+      if (args.includes("--dry-run")) {
+        process.stdout.write(`${previewHandoff(repoRoot(), target)}\n`);
+        return 0;
       }
       const result = handoff(repoRoot(), target, { rebuild: args.includes("--rebuild") });
       (result.ok ? process.stdout : process.stderr).write(`${result.message}\n`);
-      return result.ok ? 0 : 2;
+      if (!result.ok) return 2;
+      if (args.includes("--open") || args.includes("--print-command")) {
+        const opened = openInTool(repoRoot(), target, { print: args.includes("--print-command") });
+        if (opened.message) (opened.ok ? process.stdout : process.stderr).write(`${opened.message}\n`);
+        return opened.ok ? 0 : (opened.status ?? 2);
+      }
+      return 0;
+    }
+
+    case "stats": {
+      const report = statsReport(repoRoot());
+      process.stdout.write(args.includes("--json") ? `${JSON.stringify(report.json, null, 2)}\n` : `${report.text}\n`);
+      return 0;
     }
 
     case "brief": {
@@ -385,6 +419,22 @@ export async function main(argv: string[]): Promise<number> {
         return 1;
       }
       process.stdout.write(`${formatHits(query, search(repoRoot(), query, Number(flag(args, "--limit")) || 20))}\n`);
+      return 0;
+    }
+
+    case "import": {
+      const from = flag(args, "--from");
+      if (!from) {
+        process.stderr.write(`Usage: bees import --from <tool> [--latest | --session <id>] [--dry-run]\nTools: ${IMPORTABLE.join(", ")}\n`);
+        return 1;
+      }
+      const result = importSessions(repoRoot(), from, { latest: args.includes("--latest"), session: flag(args, "--session"), dryRun: args.includes("--dry-run") });
+      (result.ok ? process.stdout : process.stderr).write(`${result.message}\n`);
+      return result.ok ? 0 : 2;
+    }
+
+    case "export": {
+      process.stdout.write(`${JSON.stringify(exportHandoff(repoRoot()), null, 2)}\n`);
       return 0;
     }
 

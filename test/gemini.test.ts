@@ -58,7 +58,8 @@ describe("Gemini CLI hooks", () => {
     gem("AfterTool", { session_id: "g1", tool_name: "ask_user", tool_input: {} });
     gem("AfterTool", { session_id: "g1", tool_name: "mcp_bees_bees_status", tool_input: {} });
     const records = new Store(root, INTENT).records();
-    expect(records.map((r) => r.kind)).toEqual(["file_edit", "file_edit", "command", "audit", "question"]);
+    expect(records.map((r) => r.kind)).toEqual(["file_edit", "file_edit", "command", "plan", "question"]);
+    expect(records[3]!.summary).toBe("Plan: 0 of 1 done · now: Write handlers");
     expect(records[0]!.files![0]).toMatchObject({ path: "items.ts" });
     expect(records[1]!.summary).toBe("write_file new.ts (failed)");
     expect(records[1]!.files).toBeUndefined();

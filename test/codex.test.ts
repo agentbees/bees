@@ -83,7 +83,7 @@ describe("Codex hooks", () => {
     const records = new Store(root, INTENT).records();
     expect(records.map((r) => `${r.kind}|${r.summary}`)).toEqual([
       "command|$ bun test",
-      "audit|Plan step: Write handlers",
+      "plan|Plan: 1 of 2 done · now: Write handlers",
       "question|Asked the person a question",
       "command|Sub-agent aidlc-developer-agent: Build Unit 2",
     ]);
@@ -171,7 +171,7 @@ describe("bees init --codex", () => {
     expect(config.match(/\[mcp_servers\.bees\]/g)).toHaveLength(1);
     expect(config).toContain('args = ["/opt/bees/src/bees.ts", "mcp", "--tool", "codex"]');
     expect(existsSync(join(home, "config.toml.bees-backup"))).toBe(true);
-    expect(codexHooksInstalled()).toEqual(["SessionStart", "UserPromptSubmit", "PostToolUse", "PreCompact", "Stop"]);
+    expect(codexHooksInstalled()).toEqual(["SessionStart", "UserPromptSubmit", "PostToolUse", "PreCompact", "PostCompact", "Stop"]);
     delete process.env.CODEX_HOME;
   });
 

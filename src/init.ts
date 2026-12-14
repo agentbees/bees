@@ -97,6 +97,8 @@ const HOOK_EVENTS: HookSpec[] = [
   { event: "PostToolUse", matcher: "*", timeout: 5 },
   { event: "PreCompact", timeout: 5 },
   { event: "Stop", timeout: 5 },
+  { event: "StopFailure", timeout: 5 },
+  { event: "PostCompact", timeout: 5 },
   { event: "SessionEnd", timeout: 10 },
 ];
 
@@ -106,6 +108,7 @@ const CODEX_HOOK_EVENTS: HookSpec[] = [
   { event: "UserPromptSubmit", timeout: 5 },
   { event: "PostToolUse", timeout: 5 },
   { event: "PreCompact", timeout: 5 },
+  { event: "PostCompact", timeout: 5 },
   { event: "Stop", timeout: 5 },
 ];
 
@@ -426,7 +429,7 @@ export function cursorHome(): string {
   return process.env.BEES_CURSOR_HOME || join(homedir(), ".cursor");
 }
 
-const CURSOR_EVENTS = ["sessionStart", "beforeSubmitPrompt", "postToolUse", "postToolUseFailure", "preCompact", "stop", "sessionEnd"] as const;
+const CURSOR_EVENTS = ["sessionStart", "beforeSubmitPrompt", "postToolUse", "postToolUseFailure", "afterAgentResponse", "preCompact", "stop", "sessionEnd"] as const;
 
 type CursorHooks = { version?: number; hooks?: Record<string, Array<{ command: string; [key: string]: unknown }>>; [key: string]: unknown };
 

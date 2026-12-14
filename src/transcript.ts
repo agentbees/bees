@@ -243,6 +243,40 @@ export function lastClaudeReply(path: string): string | undefined {
   }
 }
 
+/**
+ * The agent's last reply in any tool's transcript: the assistant text after the person's newest message.
+ * JSON lines are read from the end of the file; a whole-file JSON session (Gemini CLI) is parsed whole.
+ * Undefined when there is none or the file is unreadable.
+ */
+export function lastReply(tool: string, path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  if (tool === "claude-code") return lastClaudeReply(path);
+  try {
+    if (!existsSync(path)) return undefined;
+    const size = statSync(path).size;
+    const isJsonl = /\.jsonl$/i.test(path) ? true : /\.json$/i.test(path) ? false : sniffJsonl(path);
+    let raws: Raw[];
+    if (isJsonl) {
+      const start = Math.max(0, size - 512 * 1024);
+      const lines = readRange(path, start, size - start).split("\n");
+      if (start > 0) lines.shift(); // probably cut mid-line
+      raws = parseLines(tool, lines);
+    } else {
+      raws = parseDocument(JSON.parse(readFileSync(path, "utf8")));
+    }
+    const parts: string[] = [];
+    for (let i = raws.length - 1; i >= 0; i--) {
+      const raw = raws[i]!;
+      if (raw.role === "user") break;
+      if (raw.role === "assistant" && raw.text.trim()) parts.unshift(raw.text.trim());
+      if (parts.length && raw.role === "tool") break; // text before the last tool call belongs to earlier steps
+    }
+    return parts.length ? parts.join("\n\n") : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Claude Code: top-level "user" / "assistant" lines; sub-agent (sidechain) lines and other bookkeeping skipped. */
 export function fromClaude(item: Record<string, unknown>): Raw[] {
   if ((item.type !== "user" && item.type !== "assistant") || item.isSidechain === true || item.isMeta === true) return [];
@@ -377,6 +411,7 @@ export function archiveSize(root: string): number {
 /** End of a turn or session, or just before the chat is condensed: save what is new. */
 const CAPTURE_EVENTS = new Set([
   "claude:Stop",
+  "claude:StopFailure",
   "claude:SessionEnd",
   "claude:PreCompact",
   "codex:Stop",
@@ -404,7 +439,8 @@ export function captureFromHook(root: string, hookTool: string, tool: string, se
     return;
   }
   if (PROMPT_EVENTS.has(event)) recordMessage(root, tool, session, "user", str(input.prompt ?? input.user_message ?? input.lastUserInput));
-  else if (CAPTURE_EVENTS.has(`${hookTool}:${event}`)) {
-    recordMessage(root, tool, session, "assistant", str(input.last_assistant_message ?? input.lastAssistantMessage ?? input.response));
+  else if (hookTool === "cursor" && event === "afterAgentResponse") recordMessage(root, tool, session, "assistant", str(input.text));
+  else if (CAPTURE_EVENTS.has(`${hookTool}:${event}`) && !(hookTool === "cursor" && event === "stop")) {
+    recordMessage(root, tool, session, "assistant", str(input.last_assistant_message ?? input.lastAssistantMessage ?? input.prompt_response ?? input.response));
   }
 }
