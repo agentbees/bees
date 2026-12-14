@@ -171,6 +171,16 @@ How each was checked: Claude Code and Kiro: live runs; all six: hook-payload tes
 end-to-end run in the AgentBees repo. Where a tool's documentation doesn't name a field, AgentBees reads it loosely
 and records nothing rather than guessing.
 
+**Workflow plans.** Besides the agent's own task list, the handoff carries the plan of the workflow you use, read from
+its files and never changed:
+
+| Workflow | What travels |
+| --- | --- |
+| AI-DLC | The stage checklist from `aidlc-state.md` (done, in progress, awaiting approval, revising, still to do), the step plan in progress (the newest `*-plan.md` with open steps, in the unit being built) with its next step, and the requirements and design documents to read. Each step checked off is logged once. |
+| Kiro spec | `tasks.md` with the next task, plus `requirements.md` and `design.md` (in full when they fit). Each task checked off is logged once. |
+
+On AgentBees Pro's board, each work item shows its progress: "AI-DLC: 15 of 22 stages · now functional-design · u2-access code-generation: 3 of 9 steps", or "Kiro spec items-api: 2 of 5 tasks · next: …".
+
 `bees init --decisions` adds a short, marked block to each tool's instruction file asking the agent to state settled
 decisions as `DECISION(id)`, `RATIONALE(id)` and `STATUS(id)` lines; text outside the block is never touched.
 A short reply such as "yes, do it" is recorded with the request it answers.

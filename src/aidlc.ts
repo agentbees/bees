@@ -98,6 +98,8 @@ export interface AidlcState {
   next?: string;
   status?: string;
   reviewPending: boolean;
+  /** aidlc-state.md, when AI-DLC runs here: its stage checklist and step plans travel in the handoff. */
+  statePath?: string;
   /** Set when the work item is a Kiro spec (no AI-DLC): its documents travel in the handoff. */
   spec?: import("./kiro-spec.ts").KiroSpec;
 }
@@ -118,7 +120,8 @@ export function readState(statePath: string | null): AidlcState {
     }
     return undefined;
   };
-  const stage = field("Current Stage", "Current stage", "In Progress Stage");
+  // Newer AI-DLC versions name the stage in progress only in the execution plan summary ("In Progress").
+  const stage = field("Current Stage", "Current stage", "In Progress Stage", "In Progress");
   const status = field("Status");
   return {
     phase: field("Lifecycle Phase", "Current Phase"),
@@ -128,6 +131,7 @@ export function readState(statePath: string | null): AidlcState {
     next: field("Next Action", "Next Stage", "Next action"),
     status,
     reviewPending: !!status && /review/i.test(status) && /pending|awaiting|waiting|in progress/i.test(status),
+    statePath,
   };
 }
 

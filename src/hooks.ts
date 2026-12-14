@@ -4,6 +4,7 @@ import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolNa
 import { isSecretFile, mask } from "./mask.ts";
 import { toolNotes } from "./extensions.ts";
 import { answeredRequest, recordDecisionsFrom } from "./decisions.ts";
+import { aidlcPlanSummary, newlyDone, readAidlcPlan } from "./aidlc-plan.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
 import { type KiroSpec, taskLabel } from "./kiro-spec.ts";
 import { ensureDir, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
@@ -55,6 +56,7 @@ export function sessionStart(
   }
   // Note which Kiro tasks are done now, so a task finished by this session's first tool call is logged.
   if (state.spec) recordTaskProgress(store, tool, session, state.spec, state.stageSlug);
+  if (state.statePath) recordAidlcProgress(store, tool, session, state.statePath, state.stageSlug);
   return buildContext(store, state, { tool, session, budget: config.contextBudgetChars, lockWarning });
 }
 
@@ -79,6 +81,33 @@ export function recordToolEvent(root: string, tool: string, session: string, eve
     }
   }
   if (state.spec) recordTaskProgress(store, tool, session, state.spec, state.stageSlug);
+  if (state.statePath) recordAidlcProgress(store, tool, session, state.statePath, state.stageSlug);
+}
+
+/**
+ * AI-DLC's plan, read from its files: log each step newly checked in the step plan in progress (by any tool), once,
+ * and keep an "aidlc" plan record whenever the overall progress changes, so the Board shows it. Never writes AI-DLC's files.
+ */
+function recordAidlcProgress(store: Store, tool: string, session: string, statePath: string, stageSlug?: string): void {
+  const plan = readAidlcPlan(statePath);
+  if (!plan) return;
+  const path = join(store.dir, "aidlc-plan.json");
+  const known = readJson<{ plan?: string; done?: string[]; summary?: string } | null>(path, null);
+  const summary = aidlcPlanSummary(plan);
+  const done = plan.current ? plan.current.steps.filter((st) => st.mark === "done").map((st) => st.text) : [];
+  if (known === null) {
+    // First look: remember what is already done without logging it as new.
+    ensureDir(store.dir);
+    writeJsonAtomic(path, { plan: plan.current?.path, done, summary });
+    return;
+  }
+  if (plan.current) {
+    const fresh = known.plan === plan.current.path ? newlyDone(plan.current, known.done ?? []) : [];
+    const where = `${plan.current.unit ? `${plan.current.unit} ` : ""}${plan.current.stage}`;
+    for (const text of fresh) store.append(base(tool, session, "audit", `Step done (${where}): ${text}`, stageSlug));
+  }
+  if (summary !== known.summary) store.append({ ...base("aidlc", session, "plan", summary, stageSlug), agent: "workflow", text: summary });
+  if (summary !== known.summary || known.plan !== plan.current?.path || done.length !== (known.done ?? []).length) writeJsonAtomic(path, { plan: plan.current?.path, done, summary });
 }
 
 /** Log tasks newly checked in tasks.md (by any tool, file edit or shell), once each. */
@@ -94,7 +123,12 @@ function recordTaskProgress(store: Store, tool: string, session: string, spec: K
   }
   const fresh = spec.tasks.filter((t) => t.done && !known.includes(t.id));
   for (const task of fresh) store.append(base(tool, session, "audit", `Task done: ${taskLabel(task)}`, stageSlug));
-  if (fresh.length || done.length !== known.length) writeJsonAtomic(path, done);
+  if (fresh.length || done.length !== known.length) {
+    writeJsonAtomic(path, done);
+    // The spec's progress as a workflow plan record, so the Board shows it (the handoff shows the full task list).
+    const summary = `Kiro spec ${spec.name}: ${spec.done} of ${spec.total} tasks${spec.next ? ` · next: ${taskLabel(spec.next)}` : ""}`;
+    store.append({ ...base(tool, session, "plan", summary, stageSlug), agent: "workflow", text: summary });
+  }
 }
 
 function recordStageMove(store: Store, tool: string, session: string, stageSlug?: string, stage?: string): void {
