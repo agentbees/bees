@@ -166,13 +166,13 @@ function phaseOf(tool: string, event: string): HookContext["phase"] {
 }
 
 /** Commands AgentBees Pro adds; without it they explain where to get it. */
-const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap"]);
+const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap", "encryption"]);
 
 function help(): string {
   const more = extensionHelp();
   return more
     ? `${CORE_HELP}${more}`
-    : `${CORE_HELP}\nAgentBees Pro adds: bees login, sync, board, overlap (several machines and teammates). https://agentbees.ai\n`;
+    : `${CORE_HELP}\nAgentBees Pro adds: bees login, sync, board, overlap, encryption (several machines and teammates). https://agentbees.ai\n`;
 }
 
 function commandContext(): CommandContext {

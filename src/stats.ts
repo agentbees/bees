@@ -36,12 +36,13 @@ function weekOf(iso: string): string {
 }
 
 export function secretFilesSkipped(store: Store): number {
-  return store.records().filter((r) => r.kind === "file_edit" && r.summary.split(/[\s,]+/).some((w) => w.includes(".") && isSecretFile(w))).length;
+  return store.recordsSince(0).filter((r) => r.kind === "file_edit" && r.summary.split(/[\s,]+/).some((w) => w.includes(".") && isSecretFile(w))).length;
 }
 
 export function statsReport(root: string): { text: string; json: Record<string, unknown> } {
   const { store } = openStore(root);
-  const records = [...store.records(), ...store.remoteRecords()];
+  // Archived records too: a brief moves older records out of the live log.
+  const records = [...store.recordsSince(0), ...store.remoteRecords()];
   const handoffs = handoffsIn(records);
   const sessions = new Set(records.filter((r) => r.kind === "session_start").map((r) => `${r.tool}:${r.session}`));
   const tools = [...new Set(records.map((r) => r.tool).filter((t) => t !== "aidlc" && t !== "bees"))];

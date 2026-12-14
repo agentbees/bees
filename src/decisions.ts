@@ -44,7 +44,7 @@ export function recordDecisionsFrom(root: string, tool: string, session: string,
   const found = parseDecisions(reply);
   if (!found.length) return 0;
   const { store, state } = openStore(root);
-  const known = new Set(store.records().filter((r) => r.kind === "decision" && r.text).map((r) => r.text));
+  const known = new Set(store.recordsSince(0).filter((r) => r.kind === "decision" && r.text).map((r) => r.text));
   let n = 0;
   for (const d of found) {
     const text = mask(decisionText(d));
