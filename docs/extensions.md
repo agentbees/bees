@@ -15,6 +15,7 @@ An extension is a plain object (`BeesExtension` in [src/extensions.ts](../src/ex
 | `toolNote(ctx)` | After the agent changed files | Return a note for the agent, or `null`. Claude Code, Codex, Cursor and Gemini CLI add it to the agent's context; Antigravity appends it to the tool output; Kiro delivers it with the next prompt |
 | `handoffSection(root)` | When the session-start handoff is built | Add a section (markdown starting with `## `) |
 | `statusLines(root)`, `doctorLines(root)` | `bees status`, `bees config`, `bees doctor` | Add lines (`doctorLines`: start each with `ok  `, `FAIL` or `info`) |
+| `includesCommercialLicense` | (a flag, not a call) | Set `true` if this build comes with a commercial license for bees (AgentBees Pro does): `bees init` and `bees doctor` then skip their commercial-use notice |
 
 Every call is guarded: an extension that throws is ignored, and hook calls are cut off after a few seconds, so an
 extension can never break a coding tool. `api` must be the `EXTENSION_API` major it was written for; an extension

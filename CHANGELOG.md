@@ -6,6 +6,9 @@
   another branch, the agent hears it right after the edit (in Kiro, with your next prompt), every tool's handoff lists it at session start,
   and `bees overlap` and an optional pre-commit hook (`bees overlap --git-hook`) show it before you commit.
 - Every change record now carries the git branch it was made on.
+- `bees init` and `bees doctor` show a one-line note: bees is free for personal use, education and research, and
+  commercial use needs a license (included with every paid plan). Builds that include a commercial license
+  (AgentBees Pro) don't show it.
 - Windows: file paths are stored with "/" like everywhere else, workspaces resolve, the Claude plugin's MCP
   server starts, a hook can no longer wait forever on a hung extension, and hooks written by a Scoop install
   survive `scoop update`.

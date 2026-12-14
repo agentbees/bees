@@ -13,6 +13,7 @@ import { handleKiroHook } from "../src/kiro.ts";
 import {
   type BeesExtension,
   clearExtensions,
+  commerciallyLicensed,
   doctorLines,
   EXTENSION_API,
   extensions,
@@ -170,5 +171,18 @@ describe("the bees command", () => {
     expect(run(["status"], env).stdout).toContain("demo            on");
     expect(run(["doctor"], env).stdout).toContain("extension loaded: demo 9.9");
     expect(run(["doctor"], { BEES_EXTENSIONS: "/no/such/extension.mjs" }).stdout).toContain("FAIL extension not found: /no/such/extension.mjs");
+  });
+
+  test("bees init and doctor show the commercial-use notice, unless the build includes a commercial license", () => {
+    const notice = "Using it at work? Commercial use needs a license";
+    expect(run(["init", "--no-mcp"]).stdout).toContain(notice);
+    const doctor = run(["doctor"]).stdout;
+    expect(doctor).toContain(`info bees is free for personal use, education and research. ${notice}`);
+    const licensed = moduleFile(`export default { name: "pro-like", api: ${EXTENSION_API}, includesCommercialLicense: true };`);
+    expect(run(["init", "--no-mcp"], { BEES_EXTENSIONS: licensed }).stdout).not.toContain(notice);
+    expect(run(["doctor"], { BEES_EXTENSIONS: licensed }).stdout).not.toContain(notice);
+    expect(commerciallyLicensed()).toBe(false);
+    registerExtension({ name: "pro-like", api: EXTENSION_API, includesCommercialLicense: true });
+    expect(commerciallyLicensed()).toBe(true);
   });
 });

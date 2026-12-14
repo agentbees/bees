@@ -16,6 +16,7 @@ import { captureFromHook } from "./transcript.ts";
 import { startUi } from "./ui.ts";
 import {
   type CommandContext,
+  commerciallyLicensed,
   doctorLines,
   extensionCommand,
   extensionHelp,
@@ -31,6 +32,14 @@ import { beesOn, globalSettingsPath, ignoreForAutoEnable, loadGlobal, saveGlobal
 import type { GlobalTool } from "./init.ts";
 
 export const VERSION = "0.1.8";
+
+/** Shown by bees init and bees doctor, unless a loaded extension (AgentBees Pro) includes a commercial license. */
+export const COMMERCIAL_NOTICE =
+  "bees is free for personal use, education and research. Using it at work? Commercial use needs a license, included with every paid AgentBees plan: https://agentbees.ai/#pricing";
+
+function commercialNotice(): string {
+  return commerciallyLicensed() ? "" : `\n${COMMERCIAL_NOTICE}\n`;
+}
 
 const CORE_HELP = `bees ${VERSION}: local session handoff between AI coding tools (AgentBees)
 
@@ -255,6 +264,7 @@ export async function main(argv: string[]): Promise<number> {
             ? "Next: open any coding tool in a git repo. Leave one out with `bees auto-enable ignore` there.\n"
             : "Next: run `bees init` in each repo where you want handoff (or `bees auto-enable on` for all of them).\n",
         );
+        process.stdout.write(commercialNotice());
         return 0;
       }
       if (args.includes("--workspace")) {
@@ -262,6 +272,7 @@ export async function main(argv: string[]): Promise<number> {
         const report = initWorkspace(dir, flag(args, "--name"));
         process.stdout.write(`AgentBees workspace in ${dir}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
         process.stdout.write("Next: open any coding tool in a repository inside this folder. They all share one handoff.\n");
+        process.stdout.write(commercialNotice());
         return 0;
       }
       const root = repoRoot();
@@ -276,6 +287,7 @@ export async function main(argv: string[]): Promise<number> {
       });
       process.stdout.write(`AgentBees set up in ${root}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
       process.stdout.write("Next: open any supported coding tool here. The handoff loads at session start.\n");
+      process.stdout.write(commercialNotice());
       return 0;
     }
 
@@ -430,7 +442,8 @@ export async function main(argv: string[]): Promise<number> {
       const root = repoRoot();
       const result = doctor(root);
       const more = doctorLines(root);
-      process.stdout.write(`${[...result.lines, ...more].join("\n")}\n`);
+      const license = commerciallyLicensed() ? [] : [`info ${COMMERCIAL_NOTICE}`];
+      process.stdout.write(`${[...result.lines, ...more, ...license].join("\n")}\n`);
       return result.ok && !more.some((l) => l.startsWith("FAIL")) ? 0 : 1;
     }
 

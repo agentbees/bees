@@ -78,6 +78,8 @@ export interface BeesExtension {
   doctorLines?(root: string): string[];
   /** Help text appended under the core's commands. */
   help?: string;
+  /** This build comes with a commercial license for bees (AgentBees Pro does): bees then skips its commercial-use notice. */
+  includesCommercialLicense?: boolean;
 }
 
 // One registry per process, shared by every copy of this module: a bundler can emit a module more than once (Bun
@@ -211,4 +213,9 @@ export function extensionHelp(): string {
     .filter((h): h is string => !!h)
     .map((h) => (h.endsWith("\n") ? h : `${h}\n`))
     .join("");
+}
+
+/** True when a loaded extension says this build includes a commercial license for bees. */
+export function commerciallyLicensed(): boolean {
+  return shared.registry.some((e) => e.includesCommercialLicense === true);
 }
