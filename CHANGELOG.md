@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.8 (unreleased)
+## 0.1.8 (2026-12-15)
 
 - The handoff survives a stopped agent, in all six tools:
   - **Replies:** the agent's last reply of each turn is recorded (secrets masked, up to 8,000 characters) in Claude
