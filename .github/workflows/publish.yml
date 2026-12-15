@@ -29,17 +29,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  security:
-    # Publish only from agentbees/bees: in a fork or mirror, a tag or manual run does nothing.
-    # Every other job needs this one, so they skip too.
+  # Releases come only from main: a tag must point at a commit on main, and a manual run must start from main.
+  # Publish only from agentbees/bees: in a fork or mirror, a tag or manual run does nothing.
+  # Every other job needs this one, so they skip too.
+  from-main:
     if: github.repository == 'agentbees/bees'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check the release commit is on main
+        run: |
+          git fetch -q origin main
+          if [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow from main, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main. Tag a commit on main."
+            exit 1
+          fi
+          echo "$GITHUB_REF_NAME ($GITHUB_SHA) is on main."
+
+  security:
+    needs: from-main
     uses: ./.github/workflows/security.yml
 
   publish:
     timeout-minutes: 20
     needs: security
     runs-on: ubuntu-latest
-    # Add required reviewers to the "npm" environment in repo settings to approve each release.
+    # The "npm" environment requires the maintainer's approval, and accepts only v* tags and main.
     environment: npm
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -246,7 +268,7 @@ jobs:
     needs: [verify, publish]
     if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
     runs-on: ubuntu-latest
-    # Add required reviewers to the "pypi" environment to approve each release.
+    # The "pypi" environment requires the maintainer's approval, and accepts only v* tags and main.
     environment: pypi
     permissions:
       id-token: write # PyPI trusted publishing
