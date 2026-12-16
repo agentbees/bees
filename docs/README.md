@@ -3,6 +3,7 @@
 | Read | For |
 | --- | --- |
 | [User guide](guide.md) | Installing, setting up each coding tool, everyday use, switching tools, the local dashboard, knowledge and search, troubleshooting, uninstalling |
+| [Walkthrough](../WALKTHROUGH.md) | One real task from install to finished work: Claude Code starts it, Codex finishes it, in 20 screenshots |
 | [How it works](how-it-works.md) | The hooks, the change log, briefs, work items and the MCP tools |
 | [Privacy](../PRIVACY.md) | What is recorded, what goes in git, and what leaves your machine |
 | [Sync protocol](sync-protocol.md) | What the optional cloud sync sends and expects (AgentBees Pro) |

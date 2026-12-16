@@ -22,6 +22,8 @@ What it records and what never leaves your machine: [PRIVACY.md](PRIVACY.md).
 **[User guide](docs/guide.md)**: install, set up each tool, everyday use, switching tools, the local dashboard,
 knowledge and search, troubleshooting. More in [docs/](docs/README.md).
 
+**[Walkthrough](WALKTHROUGH.md)**: 20 screenshots of one real task that Claude Code starts and Codex finishes.
+
 ## Install
 
 One command, on any machine (no Node, Python or Java needed):
