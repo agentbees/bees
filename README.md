@@ -346,7 +346,7 @@ setting in use.
 | PostToolUse | Appends one change record for edits, shell commands, sub-agents and MCP tools; skips read-only tools; masks secrets; about 70 ms |
 | PreCompact | Logs the condense; the brief is injected again when the session restarts after it |
 | Stop | Once 25 changes are unbriefed (5 before the first brief), asks the agent once to call `bees_save_handoff` |
-| SessionEnd | Logs the end, releases the lock, rebuilds a brief if none exists |
+| SessionEnd | Logs the end, releases the lock, rebuilds a brief if none exists (with the task list; prompts stay in the local log, and the next session on this machine still gets them) |
 
 Hooks never fail the tool call: errors go to `.bees/bees.log` and the hook exits 0.
 
@@ -385,7 +385,7 @@ keeps an automatic brief on disk. Kiro has no session end: the next Kiro session
 `Edit` / `StrReplace`, `Shell` and `Task` calls; `stop` cannot block in Cursor, so when the brief is due it sends
 one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
-## Known limits (v0.1.8)
+## Known limits (v0.1.9)
 
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.

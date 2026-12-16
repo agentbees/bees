@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 import { buildContext, loadConfig, openStore, statusText } from "./handoff.ts";
 import { asCategory, CATEGORIES, knowledgeText, remember, rememberFromBrief } from "./knowledge.ts";
 import { formatHits, search } from "./search.ts";
-import type { BriefSections } from "./store.ts";
+import { agentSections, sectionText } from "./store.ts";
 import { findSession, formatEntry, listSessions, readEntries } from "./transcript.ts";
 import { beesOn } from "./global.ts";
 
@@ -175,10 +175,7 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
         budget: args.full === true ? Number.POSITIVE_INFINITY : loadConfig(ctx.root).contextBudgetChars,
       });
     case "bees_save_handoff": {
-      const sections: BriefSections = {};
-      for (const key of ["where", "decisions", "rejected", "questions", "next"] as const) {
-        if (typeof args[key] === "string" && (args[key] as string).trim()) sections[key] = args[key] as string;
-      }
+      const sections = agentSections(args);
       if (!sections.where || !sections.next) throw new Error("'where' and 'next' are required");
       const brief = store.saveBrief(sections, {
         tool: ctx.tool,
@@ -188,8 +185,9 @@ function callTool(name: string, args: Record<string, unknown>, ctx: McpContext):
       });
       const by = { tool: ctx.tool, session: ctx.session };
       let kept = rememberFromBrief(ctx.root, sections, by);
-      if (typeof args.learnings === "string") {
-        for (const line of args.learnings.split("\n").map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter((l) => l.length > 3)) {
+      const learnings = sectionText(args.learnings);
+      if (learnings) {
+        for (const line of learnings.split("\n").map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter((l) => l.length > 3)) {
           if (remember(ctx.root, { category: "fact", title: line }, { ...by, source: "agent" })) kept++;
         }
       }

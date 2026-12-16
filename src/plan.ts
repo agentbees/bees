@@ -203,3 +203,20 @@ export function planSection(record: ChangeRecord | null, agoText: (iso: string) 
   const done = live.filter((s) => s.status === "done").length;
   return `\n## Plan (${done} of ${live.length} done, from ${toolName(record.tool)} ${agoText(record.ts)})\n\nWhere the work stopped: continue from the step marked [-], or the first [ ].\n\n${record.text}\n`;
 }
+
+/**
+ * The plan section of a rebuilt brief: the newest task list, else the one the previous brief carried. A finished
+ * list is dropped once the person has asked for something else.
+ */
+export function briefPlan(record: ChangeRecord | null, previous: string | undefined, askedSince: boolean): string | undefined {
+  if (record) {
+    if (!record.text) return undefined; // the plan was cleared
+    const live = parsePlanText(record.text).filter((s) => s.status !== "cancelled");
+    if (!live.length) return undefined;
+    const done = live.filter((s) => s.status === "done").length;
+    return `${done} of ${live.length} done, from ${toolName(record.tool)}. Continue from the step marked [-], or the first [ ].\n\n${record.text}`;
+  }
+  if (!previous) return undefined;
+  const unfinished = parsePlanText(previous).some((s) => s.status === "open" || s.status === "in_progress");
+  return unfinished || !askedSince ? previous : undefined;
+}

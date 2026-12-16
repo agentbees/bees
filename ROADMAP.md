@@ -6,7 +6,7 @@ item links to an issue; 👍 the ones you want, and comment with your use case. 
 
 Status: ✅ done · 🚧 in progress · 📋 planned · 💡 idea
 
-## Now: first public release (0.1.8)
+## Now: first public releases (0.1.x)
 
 The goal: anyone can install AgentBees, read what it does, and use it free for personal use, education and research.
 

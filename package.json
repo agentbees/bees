@@ -1,6 +1,6 @@
 {
   "name": "@agentbees-cli/bees",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Switch AI coding tools without starting over: every new session in Claude Code, Codex, Kiro, Cursor, Gemini CLI or Antigravity gets the prompts, decisions and spec progress from the last one. Free for personal use, education and research; AgentBees Pro adds sync across machines and teams.",
   "keywords": [
     "ai",

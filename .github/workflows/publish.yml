@@ -282,10 +282,11 @@ jobs:
         with:
           packages-dir: dist/wheels/
 
+  # Doesn't depend on PyPI succeeding: the install scripts, Homebrew, Scoop and JBang all download from this release.
   release:
     timeout-minutes: 20
-    needs: [publish, pypi]
-    if: github.ref_type == 'tag'
+    needs: [verify, publish, pypi]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.verify.result == 'success' && needs.publish.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -297,14 +298,17 @@ jobs:
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          PYPI: ${{ needs.pypi.result }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          notes=$(printf '%s\n' \
-            "Install with npm: \`npm install -g @agentbees-cli/bees@$version\`" \
-            "Install with pip: \`pipx install agentbees==$version\` (or \`pip install agentbees==$version\`)" \
-            "Or with one command: \`curl -fsSL https://agentbees.ai/install.sh | sh\` (macOS, Linux)" \
+          pip=""
+          if [ "$PYPI" = success ]; then pip="Or with pip: \`pipx install agentbees==$version\`"; fi
+          notes=$(printf '%s\n\n' \
+            "Install with one command: \`curl -fsSL https://agentbees.ai/install.sh | sh\` (macOS, Linux) or \`irm https://agentbees.ai/install.ps1 | iex\` (Windows)" \
+            "Or with npm: \`npm install -g @agentbees-cli/bees@$version\`" \
+            ${pip:+"$pip"} \
             "Or download the standalone binary for your platform below (check it against SHA256SUMS)." \
-            "" "Changes: see CHANGELOG.md.")
+            "Changes: see CHANGELOG.md.")
           gh release create "$GITHUB_REF_NAME" artifacts/npm-package/*.tgz artifacts/binaries/bin/* artifacts/binaries/wheels/*.whl artifacts/binaries/sdkman/*.zip \
             --title "AgentBees $version" --notes "$notes" --verify-tag
 
@@ -314,7 +318,7 @@ jobs:
   package-managers:
     timeout-minutes: 20
     needs: [release]
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -354,7 +358,7 @@ jobs:
   winget:
     timeout-minutes: 20
     needs: [release]
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: windows-latest
     defaults:
       run:
@@ -392,7 +396,7 @@ jobs:
   sdkman:
     timeout-minutes: 20
     needs: [release]
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

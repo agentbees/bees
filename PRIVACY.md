@@ -23,7 +23,7 @@ passwords in URLs and `key=value` pairs) before it is written.
 | What | Where | Committed to git? |
 | --- | --- | --- |
 | Change log: your prompts (full text), the agent's actions (file paths, commands), AI-DLC decisions | `.bees/handoffs/<work item>/events.jsonl` | No (git-ignored) |
-| Brief: where the work stands, decisions, next step | `.bees/handoffs/<work item>/latest.md` | Yes |
+| Brief: where the work stands, the agent's task list, decisions, next step | `.bees/handoffs/<work item>/latest.md` | Yes |
 | Full conversations: your messages, the agent's replies, tool calls and short results | `.bees/transcripts/` | No (git-ignored) |
 | Project knowledge: decisions, conventions, gotchas, Kiro spec summaries | `.bees/knowledge/` | Yes |
 | Settings, locks, sync state | `.bees/config.json` and small state files | Settings yes, the rest no |

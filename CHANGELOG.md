@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.9 (2026-12-16)
+
+- **Closing a tool no longer loses the goal.** When a session ended without saved notes, the next tool got the changed
+  files but not what you had asked for or the task list. Now it gets both, plus your decisions and the agent's last
+  reply. The task list is part of the automatic brief; your prompts are read from the local log, so they never reach
+  the committed brief.
+- **Notes sent as lists are kept.** `bees brief --save` crashed (`trim is not a function`) when an agent sent decisions
+  or other sections as a list, and the `bees_save_handoff` tool dropped them. Both now turn them into bullets.
+- `bees brief --save` credits the tool that worked last, instead of always Claude Code (`--tool` still sets it).
+- The README lists only the installs that are available today: the install scripts, npm, Homebrew, Scoop and JBang.
+- Releases: the GitHub release no longer waits for PyPI to succeed, so the install scripts always get the new version.
+
 ## 0.1.8 (2026-12-15)
 
 - The handoff survives a stopped agent, in all six tools:

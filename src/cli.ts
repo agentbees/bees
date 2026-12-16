@@ -31,12 +31,12 @@ import {
   runBeforeHook,
   statusLines,
 } from "./extensions.ts";
-import type { BriefSections } from "./store.ts";
+import { agentSections, type BriefSections } from "./store.ts";
 import { ensureDir, now, readJson, writeJsonAtomic } from "./util.ts";
 import { beesOn, globalSettingsPath, ignoreForAutoEnable, loadGlobal, saveGlobal } from "./global.ts";
 import type { GlobalTool } from "./init.ts";
 
-export const VERSION = "0.1.8";
+export const VERSION = "0.1.9";
 
 /** Shown by bees init and bees doctor, unless a loaded extension (AgentBees Pro) includes a commercial license. */
 export const COMMERCIAL_NOTICE =
@@ -393,7 +393,7 @@ export async function main(argv: string[]): Promise<number> {
       if (args.includes("--save")) {
         let sections: BriefSections;
         try {
-          sections = JSON.parse(await readStdin()) as BriefSections;
+          sections = agentSections(JSON.parse(await readStdin()));
         } catch {
           process.stderr.write("bees brief --save expects JSON on stdin\n");
           return 1;
@@ -402,7 +402,9 @@ export async function main(argv: string[]): Promise<number> {
           process.stderr.write("'where' and 'next' are required\n");
           return 1;
         }
-        const by = { tool: flag(args, "--tool") ?? "claude-code", session: flag(args, "--session") ?? "cli" };
+        // Whoever worked last is writing this: a waiting session in another tool logs nothing.
+        const last = store.recordsSince(0).filter((r) => r.tool !== "aidlc").at(-1);
+        const by = { tool: flag(args, "--tool") ?? last?.tool ?? "claude-code", session: flag(args, "--session") ?? last?.session ?? "cli" };
         const brief = store.saveBrief(sections, { ...by, source: "agent", stage: state.stageSlug });
         const kept = rememberFromBrief(root, sections, by);
         process.stdout.write(`Brief saved (covers ${brief.meta.covers_seq} changes)${kept ? `; ${kept} new facts in the project knowledge` : ""}\n`);
