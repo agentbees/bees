@@ -1,0 +1,33 @@
+{
+    "version": "0.1.8",
+    "description": "Hand off AI coding sessions between Claude Code, Codex, Gemini CLI, Antigravity, Kiro and Cursor without losing context.",
+    "homepage": "https://agentbees.ai",
+    "license": {
+        "identifier": "PolyForm-Noncommercial-1.0.0",
+        "url": "https://github.com/agentbees/bees/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/agentbees/bees/releases/download/v0.1.8/bees-windows-x64.exe#/bees.exe",
+            "hash": "15d1cb5f3435bea3e1345a5fe028bcde55e6fc5e39c5a1c9ed232d7202bcbfe8"
+        }
+    },
+    "bin": "bees.exe",
+    "notes": [
+        "Turn AgentBees on in a repo: cd your-repo; bees init",
+        "Open the local dashboard: bees ui --open"
+    ],
+    "checkver": {
+        "github": "https://github.com/agentbees/bees"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/agentbees/bees/releases/download/v$version/bees-windows-x64.exe#/bees.exe"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}

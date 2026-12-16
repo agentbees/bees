@@ -10,7 +10,7 @@
 #   BEES_VERSION        a version such as 0.1.8 (default: the latest release)
 #   BEES_INSTALL_DIR    where to put bees (default: ~/.local/bin)
 #
-# Part of https://github.com/agentbees/bees (MIT).
+# Part of https://github.com/agentbees/bees (PolyForm Noncommercial 1.0.0).
 
 set -eu
 

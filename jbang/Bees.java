@@ -8,8 +8,7 @@
 // your arguments. The hooks `bees init` writes call ~/.agentbees/bin/bees directly, so your coding tools run
 // the native binary without starting Java, and the hooks keep working when you upgrade.
 //
-// Part of https://github.com/agentbees/bees (MIT). The downloaded binary includes the enterprise/ code under the
-// AgentBees Enterprise License; see LICENSE in that repository.
+// Part of https://github.com/agentbees/bees (PolyForm Noncommercial 1.0.0).
 
 import java.io.IOException;
 import java.io.InputStream;

@@ -31,10 +31,7 @@ language: AgentBees reads your coding tools' hooks, not your code.
 | Anything (macOS, Linux) | `curl -fsSL https://agentbees.ai/install.sh \| sh` |
 | Anything (Windows) | `irm https://agentbees.ai/install.ps1 \| iex` |
 | Node 18 or newer | `npm install -g @agentbees-cli/bees` |
-| Python 3.8 or newer | `pipx install agentbees` (or `pip install agentbees`) |
 | Homebrew (macOS or Linux) | `brew tap agentbees/bees https://github.com/agentbees/bees && brew install bees` |
-| Windows, with winget | `winget install AgentBees.Bees` |
-| Java, with SDKMAN! (macOS, Linux) | `sdk install bees` |
 | Java, with JBang | `jbang app install bees@agentbees/bees` |
 | Windows, with Scoop | `scoop bucket add agentbees https://github.com/agentbees/bees; scoop install agentbees/bees` |
 | Or by hand | The standalone binary from the [latest release](https://github.com/agentbees/bees/releases/latest) |
@@ -381,11 +378,8 @@ Use the same tool you installed with:
 | Install script (macOS, Linux) | `rm ~/.local/bin/bees` (or the folder you set in `BEES_INSTALL_DIR`) |
 | Install script (Windows) | Delete `%LOCALAPPDATA%\Programs\AgentBees`, and remove its `bin` folder from your user PATH (Settings → System → About → Advanced system settings → Environment Variables) |
 | npm | `npm uninstall -g @agentbees-cli/bees` |
-| pip / pipx | `pipx uninstall agentbees` (or `pip uninstall agentbees`) |
 | Homebrew | `brew uninstall bees`, then `brew untap agentbees/bees` |
 | Scoop | `scoop uninstall bees`, then `scoop bucket rm agentbees` |
-| winget | `winget uninstall AgentBees.Bees` |
-| SDKMAN! | `sdk uninstall bees <version>` (`sdk list bees` shows installed versions) |
 | JBang | `jbang app uninstall bees`, then delete `~/.agentbees` (the downloaded binary) |
 | Standalone binary | Delete the `bees` file you put on your PATH |
 | Claude Code plugin | `/plugin uninstall agentbees`, then `/plugin marketplace remove agentbees` |
