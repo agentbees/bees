@@ -21,14 +21,16 @@ The goal: anyone can install AgentBees, read what it does, and use it free for p
 
 The goal: reliable enough to recommend to a whole team.
 
-- ✅ **Install without Node.** AgentBees already works in projects in any language (Python, Java, Go, Rust, …):
+- 🚧 **Install without Node.** AgentBees already works in projects in any language (Python, Java, Go, Rust, …):
   it reads the coding tools' hooks, not your code; only installing it needed Node.
   - ✅ a standalone `bees` binary for macOS, Linux and Windows on every GitHub release;
-  - ✅ `pipx install agentbees` / `pip install agentbees` for Python developers (the package ships the binary);
+  - 📋 `pipx install agentbees` / `pip install agentbees` for Python developers: built and tested, not on PyPI yet;
   - ✅ Homebrew for macOS and Linux, served from this repository (`brew tap agentbees/bees <repo URL>`);
-  - ✅ Scoop (from this repository) and winget on Windows;
+  - ✅ Scoop on Windows, from this repository;
+  - 📋 winget on Windows: manifest ready, not submitted to Microsoft yet;
   - ✅ a one-command install script for every platform (`install.sh`, `install.ps1`);
-  - ✅ for Java and JVM developers: SDKMAN! (`sdk install bees`) and JBang (`jbang app install bees@agentbees/bees`);
+  - ✅ JBang for Java and JVM developers (`jbang app install bees@agentbees/bees`);
+  - 📋 SDKMAN! (`sdk install bees`): packages ready, not listed yet;
 
 - 📋 **Live-verify every tool.** Claude Code and the Kiro IDE are tested in real sessions; Codex, Gemini CLI,
   Antigravity CLI, Cursor and Kiro CLI are built from their documented hook formats and need real-session runs,

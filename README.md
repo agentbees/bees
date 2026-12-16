@@ -39,11 +39,9 @@ any language (Python, Java, Go, …): it reads your coding tools' hooks, not you
 
 ```bash
 npm install -g @agentbees-cli/bees     # with Node 18 or newer
-pipx install agentbees                 # with Python 3.8+ (or: pip install agentbees)
 brew tap agentbees/bees https://github.com/agentbees/bees && brew install bees    # Homebrew
-winget install AgentBees.Bees          # Windows, with winget
 scoop bucket add agentbees https://github.com/agentbees/bees; scoop install agentbees/bees   # Windows, with Scoop
-sdk install bees                       # with SDKMAN! (or JBang: jbang app install bees@agentbees/bees)
+jbang app install bees@agentbees/bees  # with JBang (Java)
 ```
 
 Or download the standalone binary for your platform (macOS, Linux, Windows; no Node or Python needed) from the
@@ -57,6 +55,9 @@ Then set up your coding tools once, and turn AgentBees on in a repository (detai
 bees init --global          # once per machine: every coding tool you have installed
 cd your-repo && bees init   # once per repository
 ```
+
+Run these before you open your coding tool: tools load the hooks when they start. The first time you open Codex, it
+asks you to review the new hooks: choose **Trust all and continue**, or Codex won't receive the handoff.
 
 ## Set up
 
@@ -400,9 +401,8 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
 Remove the hooks first (`bees init` added them to `.claude/settings.local.json`, `.mcp.json` and, for other tools,
 their own settings), run `bees logout` if you used the cloud, then uninstall with the tool you installed with:
-`rm ~/.local/bin/bees` (install script), `npm uninstall -g @agentbees-cli/bees`, `pipx uninstall agentbees`,
-`brew uninstall bees`, `scoop uninstall bees`, `winget uninstall AgentBees.Bees`, `sdk uninstall bees <version>` or
-`jbang app uninstall bees`. Step by step, file by file:
+`rm ~/.local/bin/bees` (install script), `npm uninstall -g @agentbees-cli/bees`,
+`brew uninstall bees`, `scoop uninstall bees` or `jbang app uninstall bees`. Step by step, file by file:
 [user guide, section 13](docs/guide.md#13-turn-it-off-or-uninstall).
 
 ## Contributing
