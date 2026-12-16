@@ -1,6 +1,6 @@
 # Publish the bees CLI to npm as "@agentbees-cli/bees" (command: bees).
 #
-#   Release:  bump the "version" in package.json and src/bees.ts (bun run build:plugin), merge, then push a tag:
+#   Release:  bump the "version" in package.json and VERSION in src/cli.ts (bun run build:plugin), merge, then push a tag:
 #               git tag v0.1.0 && git push origin v0.1.0
 #   Rehearse: Actions → "Publish CLI to npm" → Run workflow (dry run is on by default).
 #
@@ -108,10 +108,11 @@ jobs:
               exit 1
             fi
           fi
-          grep -q "const VERSION = \"$version\"" src/bees.ts || {
-            echo "::error::src/bees.ts VERSION does not match package.json ($version)."
+          cli=$(bun src/bees.ts --version)
+          if [ "$cli" != "$version" ]; then
+            echo "::error::bees --version says $cli, but package.json says $version. Update VERSION in src/cli.ts."
             exit 1
-          }
+          fi
           echo "Releasing $name@$version"
 
       - name: Test the CLI

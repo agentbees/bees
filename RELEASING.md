@@ -28,7 +28,7 @@ commit and workflow built each version).
 ## Steps
 
 1. **Update the changelog.** Move the "unreleased" notes in `CHANGELOG.md` under the new version.
-2. **Bump the version** in `package.json`, `const VERSION` in `src/bees.ts` and `VERSION` in `jbang/Bees.java`
+2. **Bump the version** in `package.json`, `VERSION` in `src/cli.ts` and `VERSION` in `jbang/Bees.java`
    (a test checks they match), then refresh the plugins:
 
    ```bash
