@@ -23,6 +23,7 @@ What it records and what never leaves your machine: [PRIVACY.md](PRIVACY.md).
 knowledge and search, troubleshooting. More in [docs/](docs/README.md).
 
 **[Walkthrough](WALKTHROUGH.md)**: 20 screenshots of one real task that Claude Code starts and Codex finishes.
+Try it yourself with the [demo repository](https://github.com/agentbees/agentbees-demo).
 
 ## Install
 
