@@ -7,7 +7,7 @@ Every screen is from one real run on 2026-12-16 with bees 0.1.8. Claude Code was
 about a minute, and Codex for 1 min 17 s. Added afterwards: the window frames, background and captions. Names and
 paths are replaced, and screens 10 and 17 are cropped.
 
-To try it in your own repository:
+To try this exact task, use the [demo repository](https://github.com/agentbees/agentbees-demo). In your own repository:
 
 ```bash
 npm install -g @agentbees-cli/bees
