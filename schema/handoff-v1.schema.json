@@ -76,12 +76,16 @@
             },
             "stage": {
               "type": "string"
+            },
+            "since_seq": {
+              "type": "integer",
+              "description": "Rebuilt briefs: the last change an agent's own notes cover."
             }
           }
         },
         "body": {
           "type": "string",
-          "description": "Markdown with sections: Where we are, Decisions, Rejected, Open questions, Next, Files."
+          "description": "Markdown with sections: Plan (rebuilt briefs), Where we are, Decisions, Rejected, Open questions, Next, Files."
         }
       }
     },

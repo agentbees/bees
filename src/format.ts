@@ -42,9 +42,10 @@ export const HANDOFF_SCHEMA = {
             written_by_session: { type: "string" },
             source: { enum: ["agent", "rebuilt"] },
             stage: { type: "string" },
+            since_seq: { type: "integer", description: "Rebuilt briefs: the last change an agent's own notes cover." },
           },
         },
-        body: { type: "string", description: "Markdown with sections: Where we are, Decisions, Rejected, Open questions, Next, Files." },
+        body: { type: "string", description: "Markdown with sections: Plan (rebuilt briefs), Where we are, Decisions, Rejected, Open questions, Next, Files." },
       },
     },
     plan: {

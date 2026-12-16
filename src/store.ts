@@ -62,6 +62,8 @@ export interface BriefMeta {
   written_by_session: string;
   source: "agent" | "rebuilt";
   stage?: string;
+  /** Rebuilt briefs only: the last change an agent's own notes cover. Later changes are only in the local log. */
+  since_seq?: number;
 }
 
 export interface Brief {
@@ -70,6 +72,8 @@ export interface Brief {
 }
 
 export interface BriefSections {
+  /** The agent's task list, in a rebuilt brief. */
+  plan?: string;
   where?: string;
   decisions?: string;
   rejected?: string;
@@ -79,6 +83,7 @@ export interface BriefSections {
 }
 
 export const SECTION_TITLES: Array<[keyof BriefSections, string]> = [
+  ["plan", "Plan"],
   ["where", "Where we are"],
   ["decisions", "Decisions"],
   ["rejected", "Rejected options"],
@@ -166,10 +171,12 @@ export class Store {
       .filter((record) => record.seq > sinceSeq);
   }
 
-  /** Every record with seq greater than `sinceSeq`, archived segments included (for sync uploads). */
+  /** Every record with seq greater than `sinceSeq`, archived segments included. */
   recordsSince(sinceSeq: number): ChangeRecord[] {
     const out: ChangeRecord[] = [];
-    for (const file of [...this.archivedEventFiles(), this.eventsPath]) {
+    // An archived segment is named after its last seq, so older ones need no reading.
+    const archived = this.archivedEventFiles().filter((file) => Number(file.match(/events-(\d+)\.jsonl$/)![1]) > sinceSeq);
+    for (const file of [...archived, this.eventsPath]) {
       for (const line of this.lines(file)) {
         const record = JSON.parse(line) as ChangeRecord;
         if (record.seq > sinceSeq) out.push(record);
@@ -242,7 +249,7 @@ export class Store {
   }
 
   /** Write a new brief covering every record so far; archive the old one and rotate covered records. */
-  saveBrief(sections: BriefSections, by: { tool: string; session: string; source: "agent" | "rebuilt"; stage?: string }): Brief {
+  saveBrief(sections: BriefSections, by: { tool: string; session: string; source: "agent" | "rebuilt"; stage?: string; since?: number }): Brief {
     ensureDir(this.dir);
     const head = this.head();
     const meta: BriefMeta = {
@@ -254,6 +261,7 @@ export class Store {
       written_by_session: by.session,
       source: by.source,
       ...(by.stage ? { stage: by.stage } : {}),
+      ...(by.since !== undefined ? { since_seq: by.since } : {}),
     };
     const body = SECTION_TITLES.filter(([key]) => sections[key]?.trim())
       .map(([key, title]) => `## ${title}\n\n${sections[key]!.trim()}\n`)
@@ -376,6 +384,39 @@ export function parseBrief(text: string): Brief | null {
     meta[key] = /^\d+$/.test(value) ? Number(value) : value;
   }
   return { meta: meta as unknown as BriefMeta, body: match[2]!.trim() };
+}
+
+/**
+ * One section as an agent sent it, as text. Agents often send a list, or a list of objects, where text is asked
+ * for: each item becomes a bullet. Empty or unusable values are undefined.
+ */
+export function sectionText(value: unknown): string | undefined {
+  const line = (v: unknown): string => {
+    if (typeof v === "string") return v.trim();
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    if (Array.isArray(v)) return v.map(line).filter(Boolean).join(", ");
+    if (v && typeof v === "object") return Object.values(v).map(line).filter(Boolean).join(": ");
+    return "";
+  };
+  const text = Array.isArray(value)
+    ? value
+        .map(line)
+        .filter(Boolean)
+        .map((item) => (/^([-*•]|\d+[.)])\s/.test(item) ? item : `- ${item}`))
+        .join("\n")
+    : line(value);
+  return text || undefined;
+}
+
+/** The sections an agent may write in a brief, as text whatever shape it sent them in. */
+export function agentSections(input: unknown): BriefSections {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const out: BriefSections = {};
+  for (const key of ["where", "decisions", "rejected", "questions", "next"] as const) {
+    const text = sectionText(raw[key]);
+    if (text) out[key] = text;
+  }
+  return out;
 }
 
 /** Pull the named sections back out of a brief body. */

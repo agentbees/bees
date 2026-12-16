@@ -15,7 +15,7 @@ cd your-repo && bees init --codex     # before you open Claude Code or Codex
 ```
 
 - `--no-mcp` in step 3 is optional. It skips the MCP server, so Claude Code has nothing to approve.
-- Leave Claude Code open when you switch, or ask it to save the handoff before you quit.
+- You can close Claude Code before you switch (with bees 0.1.9 or newer; with 0.1.8, leave it open).
 
 ## 1. The store before: no discount codes
 

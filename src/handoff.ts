@@ -1,4 +1,4 @@
-import { latestPlanRecord, planSection } from "./plan.ts";
+import { briefPlan, latestPlanRecord, planSection } from "./plan.ts";
 import { aidlcPlanSection, readAidlcPlan } from "./aidlc-plan.ts";
 import { dirname, join, relative, sep } from "node:path";
 import { importAidlcDecisions } from "./aidlc-audit.ts";
@@ -6,7 +6,7 @@ import { findSpec, headings, type KiroSpec, readSpec, taskLabel } from "./kiro-s
 import { knowledgeSection, syncSpecKnowledge } from "./knowledge.ts";
 import { listSessions } from "./transcript.ts";
 import { type AidlcState, findIntent, installedHarnesses, readState } from "./aidlc.ts";
-import { type BriefSections, briefSections, type ChangeRecord, Store } from "./store.ts";
+import { type Brief, type BriefSections, briefSections, type ChangeRecord, Store } from "./store.ts";
 import { machineId, readJson, TOOLS, truncate } from "./util.ts";
 import { handoffSections } from "./extensions.ts";
 
@@ -176,21 +176,51 @@ export function buildContext(
   budget -= overlapPart.length;
   // The newest task plan (any tool, any machine): where the work stopped, as a checklist.
   // The agent's own task list; AI-DLC and Kiro spec progress (agent "workflow") have their own sections.
-  const planPart = planSection(latestPlanRecord([...store.records(), ...store.remoteRecords()].filter((r) => r.agent !== "workflow" && r.tool !== "aidlc")), ago);
+  const planPart = planSection(latestPlanRecord([...store.records(), ...store.remoteRecords()].filter(isAgentPlan)), ago);
   budget -= planPart.length;
-  let briefPart = briefText;
+  // A newer plan replaces the one a rebuilt brief carries.
+  let briefPart = planPart ? briefText.replace(/\n## Plan\n[\s\S]*?(?=\n## |$)/, "") : briefText;
+  const fullBrief = briefPart;
   if (briefPart.length > budget * 0.5) briefPart = `${briefPart.slice(0, Math.floor(budget * 0.5))}\n…(brief trimmed)\n`;
   budget -= briefPart.length;
+  const askedPart = brief === local ? askedSection(store, brief, since, budget) : "";
+  budget -= askedPart.length;
   const { lines, shortened, dropped } = fitChanges(since, budget);
   const notes = [
     shortened ? `${shortened} older prompt${shortened === 1 ? "" : "s"}/decision${shortened === 1 ? "" : "s"} shortened` : "",
     dropped ? `${dropped} older change${dropped === 1 ? "" : "s"} omitted` : "",
   ].filter(Boolean);
-  if (opts.report) Object.assign(opts.report, { changes: since.length, shown: lines.length, shortened, dropped, briefTrimmed: briefPart !== briefText, plan: planPart.length > 0 });
+  if (opts.report) Object.assign(opts.report, { changes: since.length, shown: lines.length, shortened, dropped, briefTrimmed: briefPart !== fullBrief, plan: planPart.length > 0 });
   const changes = lines.length
     ? `\n## Changes since the brief\n\n${notes.length ? `(${notes.join("; ")}: the bees_get_handoff tool with full=true, or \`bees context --full\`, shows everything)\n` : ""}${lines.join("\n")}\n`
     : "";
-  return `${header.join("\n")}\n${overlapPart}${planPart}${specPart}${aidlcPart}${briefPart}${knowledgePart}${changes}${archivePart}${footer}`;
+  return `${header.join("\n")}\n${overlapPart}${planPart}${specPart}${aidlcPart}${briefPart}${askedPart}${knowledgePart}${changes}${archivePart}${footer}`;
+}
+
+/** A plan record of the agent's own task list (AI-DLC and Kiro spec progress have their own sections). */
+function isAgentPlan(r: ChangeRecord): boolean {
+  return r.agent !== "workflow" && r.tool !== "aidlc";
+}
+
+/**
+ * When a session ends without notes, the brief is rebuilt from the log and the changes it covers are archived. What
+ * the person asked for, their decisions and the agent's last reply are in no notes then, so they are read back
+ * from the log. They are never written to the brief: it is committed to git, and the log stays on this machine.
+ */
+function askedSection(store: Store, brief: Brief | null, since: ChangeRecord[], budget: number): string {
+  if (!brief || brief.meta.source !== "rebuilt") return "";
+  const covered = store.recordsSince(Number(brief.meta.since_seq ?? 0)).filter((r) => r.seq <= brief.meta.covers_seq);
+  const lastReply = covered.filter((r) => r.kind === "reply").at(-1);
+  const said = covered
+    .filter((r) => r.kind === "prompt" || (r.kind === "decision" && r.tool !== "aidlc") || r === lastReply)
+    // The brief already quotes the newest changes in full.
+    .filter((r) => !brief.body.includes(formatChange(r)));
+  if (!said.length) return "";
+  const title = "\n## Prompts and decisions before the brief\n\n";
+  const later = since.reduce((n, r) => n + formatChange(r).length + 1, 0);
+  const { lines, dropped } = fitChanges(said, budget - Math.min(later, budget * 0.4) - title.length - 80);
+  if (!lines.length) return "";
+  return `${title}${dropped ? `(${dropped} older left out: bees_search finds them)\n` : ""}${lines.join("\n")}\n`;
 }
 
 /** One short section naming the archived conversations, newest first, so the agent knows what it can read. */
@@ -298,6 +328,7 @@ export function rebuildBrief(store: Store, state: AidlcState, by: { tool: string
     .join("\n\n");
   return store.saveBrief(
     {
+      plan: briefPlan(latestPlanRecord(recent.filter(isAgentPlan)), old.plan, recent.some((r) => r.kind === "prompt")),
       where,
       decisions: [old.decisions, ...recent.filter((r) => r.tool === "aidlc" && r.kind !== "audit").map((r) => formatChange(r).replace(/^- \d\d:\d\d /, "- "))]
         .filter(Boolean)
@@ -307,7 +338,12 @@ export function rebuildBrief(store: Store, state: AidlcState, by: { tool: string
       next: state.next ? `${state.spec ? "Next Kiro task" : "AI-DLC next"}: ${state.next}` : old.next,
       files: files.size ? [...files].slice(0, 30).map((f) => `- ${f}`).join("\n") : old.files,
     },
-    { ...by, source: "rebuilt", stage: state.stageSlug },
+    {
+      ...by,
+      source: "rebuilt",
+      stage: state.stageSlug,
+      since: !previous ? 0 : previous.meta.source === "rebuilt" ? Number(previous.meta.since_seq ?? 0) : previous.meta.covers_seq,
+    },
   );
 }
 
