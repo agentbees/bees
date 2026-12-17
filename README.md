@@ -391,7 +391,7 @@ keeps an automatic brief on disk. Kiro has no session end: the next Kiro session
 `Edit` / `StrReplace`, `Shell` and `Task` calls; `stop` cannot block in Cursor, so when the brief is due it sends
 one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
-## Known limits (v0.1.9)
+## Known limits (v0.1.10)
 
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.

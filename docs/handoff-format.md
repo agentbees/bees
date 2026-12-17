@@ -8,7 +8,7 @@ equal to the code.
 {
   "format": "agentbees-handoff",
   "version": 1,
-  "generator": "bees 0.1.9",
+  "generator": "bees 0.1.10",
   "exportedAt": "2026-12-14T10:42:00.000Z",
   "intent": "default",
   "brief": { "meta": { "covers_seq": 41, "written_at": "…", "written_by_tool": "codex", "source": "agent" }, "body": "## Where we are\n…" },
