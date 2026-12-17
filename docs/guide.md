@@ -71,7 +71,38 @@ provides the Claude Code hooks and MCP server.
 AgentBees has two parts: **hooks** in your coding tools, set up once per machine, and an **on switch** per
 repository (`.bees/`), where the handoff is kept. Hooks do nothing in folders where AgentBees is off.
 
-### Set up your coding tools once
+### Turn on a repository
+
+```bash
+cd your-repo
+bees init
+```
+
+`bees init` finds the coding tools used in this repository or by you, lists the files it would change, and asks once:
+
+```
+Found 3 coding tools:
+  Claude Code  .claude/settings.local.json, .mcp.json (this repo)
+  Codex        ~/.codex/hooks.json, config.toml (your user)
+  Kiro         .kiro/hooks/agentbees.json (this repo), ~/.kiro/settings/mcp.json (your user)
+
+Set up Claude Code, Codex, Kiro? [Y/n]
+```
+
+Yes creates `.bees/` (settings and the handoff), adds its private parts to `.gitignore`, and sets up each tool; your
+own settings in those files are kept. No changes nothing. Claude Code asks you once to approve the MCP server.
+
+**Adding a tool later:** install it, then run `bees init` again. Tools already set up stay exactly as they are, the
+new one is added, and its first session starts with the handoff already saved in the repository. If Claude Code, Codex
+or Gemini CLI has sessions here from before, `bees init` shows the `bees import` command that adds the last one.
+
+`--yes` skips the question and `--only claude,codex` chooses the tools. In a script with neither, `bees init` sets up
+Claude Code in the repository and changes nothing for your user.
+
+One git repository is one handoff. Every subfolder of it shares that handoff, so a monorepo works as one project;
+inside it, each AI-DLC intent or Kiro spec is its own work item.
+
+### Or: set up your coding tools for every repository
 
 ```bash
 bees init --global
@@ -82,19 +113,7 @@ This finds the coding tools you have installed and sets each one up for your use
 Antigravity, Cursor, and Kiro's MCP server. Tools it doesn't find are listed as skipped; install them and run it
 again. `--only claude,codex` limits it to some tools.
 
-### Turn on a repository
-
-```bash
-cd your-repo
-bees init
-```
-
-This creates `.bees/` (settings and the handoff) and adds the private parts to `.gitignore`. If you skipped
-`bees init --global`, it also installs the Claude Code hooks for this repository only
-(`.claude/settings.local.json`) and registers the MCP server in `.mcp.json`; Claude Code asks you once to approve it.
-
-One git repository is one handoff. Every subfolder of it shares that handoff, so a monorepo works as one project;
-inside it, each AI-DLC intent or Kiro spec is its own work item.
+Then run `bees init` in each repository, or turn them all on:
 
 ### Or: turn on every git repository automatically
 
@@ -102,9 +121,10 @@ inside it, each AI-DLC intent or Kiro spec is its own work item.
 bees auto-enable on          # or: bees init --global --auto-enable
 ```
 
-Every git repository then turns on by itself the first time a coding tool runs in it (folders that aren't git
-repositories, and your home folder, never do). Leave one repository out with `bees auto-enable ignore` inside it,
-check with `bees auto-enable status`, and stop with `bees auto-enable off` (repositories already on stay on).
+Every git repository then turns on by itself the first time a coding tool runs in it, with Kiro's hooks where it
+has a `.kiro` folder (folders that aren't git repositories, and your home folder, never do). Leave one
+repository out with `bees auto-enable ignore` inside it, check with `bees auto-enable status`, and stop with
+`bees auto-enable off` (repositories already on stay on).
 
 ### Or: share one handoff across several repositories
 
@@ -126,8 +146,7 @@ Check where you are with `bees status` (it names the workspace, if any) and `bee
 
 ## 3. Set up each coding tool
 
-`bees init --global` covers every tool you have installed. To set up one tool at a time instead, add its flag to
-`bees init`:
+`bees init` covers every tool it finds. To set up one tool, or write its hooks again, add its flag:
 
 | Tool | Level | Command | Then |
 | --- | --- | --- | --- |

@@ -4,7 +4,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { enableRepo } from "./init.ts";
+import { enableRepo, installKiroHooks, KIRO_TRIGGERS, kiroHooksInstalled, launchFor } from "./init.ts";
 import { readJson, writeJsonAtomic } from "./util.ts";
 import { globalDir } from "./paths.ts";
 
@@ -53,5 +53,7 @@ export function beesOn(root: string): boolean {
   if (path === resolve(homedir()) || !existsSync(join(path, ".git"))) return false;
   if ((settings.autoEnableIgnore ?? []).some((ignored) => resolve(ignored) === path)) return false;
   enableRepo(path);
+  // Kiro reads hooks only from each project, so a repo that uses Kiro needs its own hook file.
+  if (existsSync(join(path, ".kiro")) && kiroHooksInstalled(path).length < KIRO_TRIGGERS.length) installKiroHooks(path, launchFor());
   return true;
 }

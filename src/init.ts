@@ -122,12 +122,23 @@ const GEMINI_HOOK_EVENTS: HookSpec[] = [
   { event: "SessionEnd", timeout: 10000, name: "agentbees-session-end" },
 ];
 
+/** The events each tool needs a bees hook for. */
+export const CLAUDE_EVENTS = HOOK_EVENTS.map((h) => h.event);
+export const CODEX_EVENTS = CODEX_HOOK_EVENTS.map((h) => h.event);
+export const GEMINI_EVENTS = GEMINI_HOOK_EVENTS.map((h) => h.event);
+
 export function codexHome(): string {
   return process.env.CODEX_HOME || join(homedir(), ".codex");
 }
 
 export function geminiHome(): string {
   return process.env.BEES_GEMINI_HOME || join(homedir(), ".gemini");
+}
+
+/** Keep the file as it was before bees first changed it. Later runs leave that copy alone. */
+function backupOnce(path: string): void {
+  const backup = `${path}.bees-backup`;
+  if (existsSync(path) && !existsSync(backup)) copyFileSync(path, backup);
 }
 
 /** Parse an existing JSON file; refuse (instead of overwriting) when it is not plain JSON. */
@@ -199,6 +210,12 @@ function projectClaudeHookCommands(root: string): string[] {
     .flatMap((entry) => entry.hooks.map((hook) => hook.command));
 }
 
+/** Events with a bees hook in this project's Claude Code settings. */
+export function claudeHooksInstalled(root: string): string[] {
+  const commands = projectClaudeHookCommands(root);
+  return CLAUDE_EVENTS.filter((event) => commands.some((cmd) => cmd.endsWith(` hook claude ${event}`)));
+}
+
 /** True when `bees init` put bees hooks in this project's Claude Code settings (the plugin then stands aside). */
 export function projectHasBeesHooks(root: string): boolean {
   return projectClaudeHookCommands(root).some((cmd) => isBeesHook(cmd, "claude"));
@@ -239,7 +256,7 @@ export function installClaudeUser(launch = beesLaunch(), opts: { mcp?: boolean }
   const current = readJsonFile<Settings>(settingsPath);
   if (!current.ok) return [`did not change ${settingsPath}: it is not valid JSON. Fix it, then run bees init --global again`];
   ensureDir(claudeHome());
-  if (current.value) copyFileSync(settingsPath, `${settingsPath}.bees-backup`);
+  if (current.value) backupOnce(settingsPath);
   writeJsonAtomic(settingsPath, mergeClaudeHooks(current.value ?? {}, launch.shell, " --user"));
   const lines = [`installed Claude Code hooks for your user in ${settingsPath}; they do nothing in repos where AgentBees is off`];
   if (opts.mcp === false) return lines;
@@ -299,7 +316,7 @@ export function installGemini(launch = beesLaunch()): string[] {
     ];
   }
   ensureDir(home);
-  if (current.value) copyFileSync(settingsPath, `${settingsPath}.bees-backup`);
+  if (current.value) backupOnce(settingsPath);
   const merged = mergeGeminiHooks(current.value ?? {}, launch.shell) as Settings & { mcpServers?: Record<string, unknown> };
   merged.mcpServers = {
     ...(merged.mcpServers ?? {}),
@@ -317,7 +334,7 @@ export function agyHome(): string {
 }
 
 const AGY_HOOK_KEY = "agentbees";
-const AGY_EVENTS = ["SessionStart", "PostToolUse", "Stop"] as const;
+export const AGY_EVENTS = ["SessionStart", "PostToolUse", "Stop"] as const;
 
 /** The "agentbees" entry for ~/.gemini/config/hooks.json (keyed by hook name; timeouts in seconds). */
 export function agyHookEntry(launch: string): Record<string, unknown[]> {
@@ -343,6 +360,8 @@ export function installAgy(launch = beesLaunch()): string[] {
     return [`did not change ${!hooks.ok ? hooksPath : mcpPath}: it is not valid JSON. Fix it, then run bees init --agy again`];
   }
   ensureDir(home);
+  backupOnce(hooksPath);
+  backupOnce(mcpPath);
   writeJsonAtomic(hooksPath, { ...(hooks.value ?? {}), [AGY_HOOK_KEY]: agyHookEntry(launch.shell) });
   writeJsonAtomic(mcpPath, {
     ...(mcp.value ?? {}),
@@ -364,7 +383,7 @@ export function kiroHome(): string {
   return process.env.BEES_KIRO_HOME || join(homedir(), ".kiro");
 }
 
-const KIRO_TRIGGERS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Stop"] as const;
+export const KIRO_TRIGGERS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Stop"] as const;
 
 /** The project hook file Kiro IDE and Kiro CLI v3 run (v2 hook schema; timeouts in seconds). */
 export function kiroHookFile(launch: string): object {
@@ -394,12 +413,16 @@ export function kiroHookFile(launch: string): object {
  */
 export function installKiro(root: string, launch = beesLaunch()): string[] {
   const lines: string[] = [];
-  const hookPath = join(root, ".kiro", "hooks", "agentbees.json");
-  writeJsonAtomic(hookPath, kiroHookFile(launch.shell));
+  installKiroHooks(root, launch);
   lines.push("installed Kiro hooks in .kiro/hooks/agentbees.json (Kiro IDE and Kiro CLI v3: start Kiro CLI with kiro-cli --v3)");
   lines.push("Kiro runs hooks only in a trusted folder: in Kiro IDE trust it (Manage Workspace Trust), reload the window, start a new chat");
   lines.push(...installKiroMcp(launch));
   return lines;
+}
+
+/** Only the project's hook file: auto-enable uses it, so a Kiro repo that turns on by itself records Kiro too. */
+export function installKiroHooks(root: string, launch = beesLaunch()): void {
+  writeJsonAtomic(join(root, ".kiro", "hooks", "agentbees.json"), kiroHookFile(launch.shell));
 }
 
 /** The bees MCP server for Kiro, for this user (~/.kiro/settings/mcp.json). Kiro's hooks stay per project. */
@@ -411,7 +434,7 @@ export function installKiroMcp(launch = beesLaunch()): string[] {
     lines.push(`did not change ${mcpPath}: it is not valid JSON. Add the bees MCP server by hand`);
     return lines;
   }
-  if (mcp.value) copyFileSync(mcpPath, `${mcpPath}.bees-backup`);
+  if (mcp.value) backupOnce(mcpPath);
   writeJsonAtomic(mcpPath, {
     ...(mcp.value ?? {}),
     mcpServers: { ...(mcp.value?.mcpServers ?? {}), bees: { command: launch.command, args: [...launch.args, "mcp", "--tool", "kiro"] } },
@@ -429,7 +452,7 @@ export function cursorHome(): string {
   return process.env.BEES_CURSOR_HOME || join(homedir(), ".cursor");
 }
 
-const CURSOR_EVENTS = ["sessionStart", "beforeSubmitPrompt", "postToolUse", "postToolUseFailure", "afterAgentResponse", "preCompact", "stop", "sessionEnd"] as const;
+export const CURSOR_EVENTS = ["sessionStart", "beforeSubmitPrompt", "postToolUse", "postToolUseFailure", "afterAgentResponse", "preCompact", "stop", "sessionEnd"] as const;
 
 type CursorHooks = { version?: number; hooks?: Record<string, Array<{ command: string; [key: string]: unknown }>>; [key: string]: unknown };
 
@@ -455,6 +478,8 @@ export function installCursor(launch = beesLaunch()): string[] {
     return [`did not change ${!hooks.ok ? hooksPath : mcpPath}: it is not valid JSON. Fix it, then run bees init --cursor again`];
   }
   ensureDir(home);
+  backupOnce(hooksPath);
+  backupOnce(mcpPath);
   writeJsonAtomic(hooksPath, mergeCursorHooks(hooks.value ?? {}, launch.shell));
   writeJsonAtomic(mcpPath, {
     ...(mcp.value ?? {}),
@@ -492,6 +517,7 @@ export function installCodex(launch = beesLaunch()): string[] {
   const hooksPath = join(home, "hooks.json");
   const existing = readJsonFile<Settings>(hooksPath);
   if (!existing.ok) return [`did not change ${hooksPath}: it is not valid JSON. Fix it, then run bees init --codex again`];
+  backupOnce(hooksPath);
   writeJsonAtomic(hooksPath, mergeCodexHooks(existing.value ?? {}, launch.shell));
   lines.push(`installed Codex hooks in ${hooksPath} (${CODEX_HOOK_EVENTS.map((h) => h.event).join(", ")}); they do nothing in repos without AgentBees`);
 
@@ -500,7 +526,7 @@ export function installCodex(launch = beesLaunch()): string[] {
   if (/^\[mcp_servers\.bees\]/m.test(config)) {
     lines.push(`kept the existing [mcp_servers.bees] entry in ${configPath}`);
   } else {
-    if (config) copyFileSync(configPath, `${configPath}.bees-backup`);
+    if (config) backupOnce(configPath);
     const block = [
       "",
       "# AgentBees local handoff MCP server (added by bees init --codex)",
@@ -712,21 +738,25 @@ export function doctor(root: string): { ok: boolean; lines: string[] } {
     if (!pass) ok = false;
   };
   check(existsSync(join(root, ".bees", "config.json")), ".bees/config.json present", "no .bees/config.json: run bees init");
-  const settings = projectClaudeHookCommands(root);
-  const events = HOOK_EVENTS.map((h) => h.event).filter((event) => settings.some((cmd) => cmd.endsWith(` hook claude ${event}`)));
+  const events = claudeHooksInstalled(root);
   const plugin = readJson<{ lastSeen?: string } | null>(pluginMarkerPath(root), null);
+  const mcp = readJson<{ mcpServers?: Record<string, unknown> }>(join(root, ".mcp.json"), {});
   if (events.length === 0 && plugin?.lastSeen) {
     lines.push(`ok   Claude Code hooks come from the AgentBees plugin (last ran ${plugin.lastSeen})`);
+    lines.push("ok   bees MCP server comes from the AgentBees plugin");
+  } else if (events.length === 0 && userHasBeesHooks()) {
+    lines.push(`ok   Claude Code hooks installed for your user in ${join(claudeHome(), "settings.json")}`);
+  } else if (events.length === 0 && !existsSync(join(root, ".claude")) && !detectTools().claude) {
+    lines.push("info Claude Code not found, so not set up (run bees init again after installing it)");
   } else {
     check(
       events.length === HOOK_EVENTS.length,
       "Claude Code hooks installed for all events",
-      `Claude Code hooks missing for: ${HOOK_EVENTS.map((h) => h.event).filter((e) => !events.includes(e)).join(", ")} (run bees init, or install the AgentBees plugin)`,
+      `Claude Code hooks missing for: ${CLAUDE_EVENTS.filter((e) => !events.includes(e)).join(", ")} (run bees init, or install the AgentBees plugin)`,
     );
+    if (!mcp.mcpServers?.bees && plugin?.lastSeen) lines.push("ok   bees MCP server comes from the AgentBees plugin");
+    else check(!!mcp.mcpServers?.bees, "bees MCP server registered", "bees MCP server not in .mcp.json (run bees init, or install the AgentBees plugin)");
   }
-  const mcp = readJson<{ mcpServers?: Record<string, unknown> }>(join(root, ".mcp.json"), {});
-  if (!mcp.mcpServers?.bees && plugin?.lastSeen) lines.push("ok   bees MCP server comes from the AgentBees plugin");
-  else check(!!mcp.mcpServers?.bees, "bees MCP server registered", "bees MCP server not in .mcp.json (run bees init, or install the AgentBees plugin)");
   const codexEvents = codexHooksInstalled();
   if (codexEvents.length === CODEX_HOOK_EVENTS.length) {
     lines.push(`ok   Codex hooks installed in ${join(codexHome(), "hooks.json")} (trust them once in Codex with /hooks)`);
