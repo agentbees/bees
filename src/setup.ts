@@ -1,4 +1,5 @@
-// `bees init` for a person at a terminal: find the coding tools used here, ask once, set up the ones that need it.
+// `bees init` for a person at a terminal: ask before looking for coding tools, then ask
+// before changing any file, and set up the ones that need it.
 // Running it again leaves tools that are already set up exactly as they are and adds only the new ones. Every tool
 // shares the repository's one .bees folder, so a tool added later starts with the handoff already saved there.
 
@@ -6,7 +7,6 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { openStore } from "./handoff.ts";
-import { findSessions, IMPORTABLE } from "./import.ts";
 import {
   agyHome,
   agyHooksInstalled,
@@ -153,7 +153,7 @@ export interface SetupOptions {
 
 export interface SetupResult {
   lines: string[];
-  /** The person said no: nothing was changed. */
+  /** The person said no to looking or to the changes: nothing was changed. */
   declined: boolean;
   added: GlobalTool[];
   kept: GlobalTool[];
@@ -165,21 +165,21 @@ const list = (tools: GlobalTool[]) => tools.map((t) => TOOL_LABELS[t]).join(", "
 function contextLines(root: string, added: GlobalTool[], hadHistory: boolean): string[] {
   const lines: string[] = [];
   if (hadHistory) lines.push(`${list(added)} will start with the handoff already saved in this repo: the brief, changes, prompts and decisions from your other tools`);
+  // Said, not looked up: finding a tool's earlier sessions would mean reading its session files, unasked.
   const ids: Partial<Record<GlobalTool, string>> = { claude: "claude-code", codex: "codex", gemini: "gemini-cli" };
   for (const tool of added) {
-    const id = ids[tool];
-    if (!id || !(IMPORTABLE as readonly string[]).includes(id)) continue;
-    try {
-      if (findSessions(root, id).length) lines.push(`${TOOL_LABELS[tool]} has earlier sessions in this repo; to add the last one to the handoff: bees import --from ${id} --latest`);
-    } catch {
-      /* unreadable history: setting up the tool doesn't depend on it */
-    }
+    if (ids[tool]) lines.push(`used ${TOOL_LABELS[tool]} in this repo before? Add its last session to the handoff: bees import --from ${ids[tool]} --latest`);
   }
   return lines;
 }
 
-/** Find, ask, set up. Nothing is written before the person agrees. */
+const LOOK = `bees will look for your coding tools in this repo and your user folder.
+It only checks whether their folders and commands exist and reads their hook settings. Nothing leaves this computer.
+Look for coding tools? [Y/n] `;
+
+/** Ask, find, ask, set up. Nothing is looked at before the first yes, and nothing is written before the second. */
 export async function setupRepo(root: string, opts: SetupOptions): Promise<SetupResult> {
+  if (!opts.yes && !(await opts.ask(LOOK))) return { lines: [], declined: true, added: [], kept: [] };
   const tools = (opts.only ?? toolsFor(root)).filter((t) => t !== "claude" || opts.claude);
   const kept = tools.filter((t) => toolReady(root, t));
   const added = tools.filter((t) => !kept.includes(t));
@@ -187,7 +187,7 @@ export async function setupRepo(root: string, opts: SetupOptions): Promise<Setup
   if (added.length && !opts.yes) {
     const width = Math.max(...tools.map((t) => TOOL_LABELS[t].length));
     const rows = tools.map((t) => `  ${TOOL_LABELS[t].padEnd(width)}  ${kept.includes(t) ? "already set up, stays as it is" : filesFor(root, t, opts.mcp)}`);
-    const found = `Found ${tools.length} coding tool${tools.length === 1 ? "" : "s"}:\n${rows.join("\n")}\n\n`;
+    const found = `\nFound ${tools.length} coding tool${tools.length === 1 ? "" : "s"}:\n${rows.join("\n")}\n\n`;
     const note = "AgentBees adds its hooks and MCP server to these files and keeps everything else in them. The hooks do nothing in repos where AgentBees is off.\n";
     if (!(await opts.ask(`${found}${note}Set up ${list(added)}? [Y/n] `))) return { lines: [], declined: true, added: [], kept };
   }

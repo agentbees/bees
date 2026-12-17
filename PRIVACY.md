@@ -8,6 +8,14 @@ extensions you install, such as AgentBees Pro (below).
 The local dashboard (`bees ui`) only reads `.bees/`: it listens on 127.0.0.1, requires the one-time link it
 prints, and makes no outside requests.
 
+## What `bees init` looks at
+
+At a terminal, `bees init` asks before it looks for your coding tools. It checks whether their folders and commands
+exist, in the repository and your user folder, and reads the hook settings of the tools it finds, to see whether
+AgentBees is already set up. It asks again before changing any file. It doesn't read your code or your tools' earlier
+sessions, and makes no outside requests. `--yes`, `--only` and `--global` are your yes given in advance. Earlier
+sessions are read only when you run `bees import`.
+
 ## What is recorded, on your machine
 
 Nothing is recorded in a repository until AgentBees is on there: `bees init` in it, a workspace around it

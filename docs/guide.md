@@ -78,9 +78,13 @@ cd your-repo
 bees init
 ```
 
-`bees init` finds the coding tools used in this repository or by you, lists the files it would change, and asks once:
+`bees init` asks before it looks for your coding tools, then lists the files it would change and asks again:
 
 ```
+bees will look for your coding tools in this repo and your user folder.
+It only checks whether their folders and commands exist and reads their hook settings. Nothing leaves this computer.
+Look for coding tools? [Y/n]
+
 Found 3 coding tools:
   Claude Code  .claude/settings.local.json, .mcp.json (this repo)
   Codex        ~/.codex/hooks.json, config.toml (your user)
@@ -89,15 +93,17 @@ Found 3 coding tools:
 Set up Claude Code, Codex, Kiro? [Y/n]
 ```
 
-Yes creates `.bees/` (settings and the handoff), adds its private parts to `.gitignore`, and sets up each tool; your
-own settings in those files are kept. No changes nothing. Claude Code asks you once to approve the MCP server.
+Yes to both creates `.bees/` (settings and the handoff), adds its private parts to `.gitignore`, and sets up
+each tool; your own settings in those files are kept. No to either changes nothing. Claude Code asks you once to
+approve the MCP server.
 
-**Adding a tool later:** install it, then run `bees init` again. Tools already set up stay exactly as they are, the
-new one is added, and its first session starts with the handoff already saved in the repository. If Claude Code, Codex
-or Gemini CLI has sessions here from before, `bees init` shows the `bees import` command that adds the last one.
+**Adding a tool later:** install it, then run `bees init` again. Tools already set up stay exactly as they are,
+the new one is added, and its first session starts with the handoff already saved in the repository. `bees init`
+never reads a tool's earlier sessions; if you want the last one from Claude Code, Codex or Gemini CLI in the
+handoff, run `bees import --from codex --latest` (or `claude-code`, `gemini-cli`).
 
-`--yes` skips the question and `--only claude,codex` chooses the tools. In a script with neither, `bees init` sets up
-Claude Code in the repository and changes nothing for your user.
+`--yes` answers both questions and `--only claude,codex` chooses the tools. In a script with neither, `bees
+init` sets up Claude Code in the repository and changes nothing for your user.
 
 One git repository is one handoff. Every subfolder of it shares that handoff, so a monorepo works as one project;
 inside it, each AI-DLC intent or Kiro spec is its own work item.

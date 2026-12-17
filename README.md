@@ -54,7 +54,7 @@ your PATH as `bees`.
 Then turn AgentBees on in a repository (details and other levels in [Set up](#set-up)):
 
 ```bash
-cd your-repo && bees init   # finds your coding tools, asks once, sets them up
+cd your-repo && bees init   # asks, finds your coding tools, sets them up
 ```
 
 Run it before you open your coding tool: tools load the hooks when they start. The first time you open Codex, it
@@ -66,9 +66,9 @@ asks you to review the new hooks: choose **Trust all and continue**, or Codex wo
 cd your-repo && bees init
 ```
 
-`bees init` looks for Claude Code, Codex, Gemini CLI, Antigravity, Cursor and Kiro, in this repository (`.claude`,
-`.kiro`, ...) and for your user. It lists what it found and the files it would change, asks once, and sets up those
-tools. If you say no, nothing changes.
+`bees init` asks before it looks for Claude Code, Codex, Gemini CLI, Antigravity, Cursor and Kiro in this repository
+(`.claude`, `.kiro`, ...) and your user folder. Then it lists what it found and the files it would change, and asks
+again before setting them up. If you say no to either, nothing changes. Nothing it looks at leaves your computer.
 
 **Installed another tool later? Run `bees init` again.** Tools already set up stay exactly as they are, the new one is
 added, and it starts with the handoff already saved in the repository.

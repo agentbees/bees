@@ -51,11 +51,11 @@ function commercialNotice(): string {
 const CORE_HELP = `bees ${VERSION}: local session handoff between AI coding tools (AgentBees)
 
 Usage:
-  bees init                             Set up AgentBees in this repo: finds the coding tools used here or by
-                                        you (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Kiro), asks
-                                        once, then adds hooks and the MCP server to each. Run it again after
-                                        installing another tool: it adds only the new one
-    --yes                               Don't ask
+  bees init                             Set up AgentBees in this repo: asks before it looks for your coding
+                                        tools (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Kiro), and
+                                        again before it adds hooks and the MCP server to them. Run it again
+                                        after installing another tool: it adds only the new one
+    --yes                               Answer yes to both questions
     --only claude,codex,...             Only these tools, without asking
     --codex --gemini --agy --kiro --cursor
                                         Claude Code plus the named tools, writing their hooks again
@@ -329,7 +329,7 @@ export async function main(argv: string[]): Promise<number> {
         process.stderr.write(`${only.unknown.length ? `Not a coding tool bees knows: ${only.unknown.join(", ")}\n` : ""}Use --only with: claude, codex, gemini, agy, cursor, kiro\n`);
         return 1;
       }
-      // At a terminal: find the coding tools, ask once, set them up. --yes and --only answer the question in
+      // At a terminal: ask, find the coding tools, ask, set them up. --yes and --only answer in
       // advance. Scripts without either keep the old behavior: nothing outside this repo changes unasked.
       const yes = args.includes("--yes") || args.includes("-y") || !!only;
       const interactive = !!process.stdin.isTTY && !!process.stdout.isTTY;

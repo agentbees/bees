@@ -45,6 +45,7 @@ function opts(answer: boolean | "never", more: Partial<SetupOptions> = {}): Setu
     mcp: true,
     yes: false,
     ask: async (q) => {
+      if (q.includes("Look for coding tools?")) return true;
       if (answer === "never") throw new Error("asked, but nothing needed an answer");
       asked.push(q);
       return answer;
@@ -86,6 +87,42 @@ describe("bees init finds the coding tools", () => {
 });
 
 describe("bees init asks before it changes anything", () => {
+  test("the first question comes before any look; no to it changes nothing and lists nothing", async () => {
+    mkdirSync(join(repo, ".claude"));
+    const questions: string[] = [];
+    const before = snapshot(repo);
+    const result = await setupRepo(repo, opts(true, {
+      ask: async (q) => {
+        questions.push(q);
+        mkdirSync(join(repo, ".kiro"), { recursive: true }); // seen only if the look happens after this question
+        return questions.length > 1;
+      },
+    }));
+    expect(result.declined).toBe(true);
+    expect(questions).toHaveLength(1);
+    expect(questions[0]).not.toContain("Claude Code");
+    expect(snapshot(repo)).toEqual(before);
+
+    const seen: string[] = [];
+    rmSync(join(repo, ".kiro"), { recursive: true });
+    const second = await setupRepo(repo, opts(true, {
+      ask: async (q) => {
+        if (!seen.length) mkdirSync(join(repo, ".kiro"));
+        seen.push(q);
+        return true;
+      },
+    }));
+    expect(seen).toHaveLength(2);
+    expect(second.added).toEqual(["claude", "kiro"]);
+  });
+
+  test("earlier sessions are never looked up: only the import command is mentioned", async () => {
+    mkdirSync(join(home, ".codex"));
+    const result = await setupRepo(repo, opts(true));
+    expect(result.lines.join("\n")).toContain("bees import --from codex --latest");
+    expect(readFileSync(join(import.meta.dir, "..", "src", "setup.ts"), "utf8")).not.toContain("findSessions");
+  });
+
   test("no: nothing is written, not even .bees", async () => {
     mkdirSync(join(repo, ".claude"));
     mkdirSync(join(home, ".codex"));
