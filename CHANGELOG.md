@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **`bees init` sets up every coding tool you use.** It asks before looking for Claude Code, Codex, Gemini CLI,
+  Antigravity, Cursor and Kiro in the repository and your user folder, then lists the files it would change and asks
+  again. No to either changes nothing. Before,
+  it set up only Claude Code, even where Claude Code wasn't used.
+- **Run it again to add a tool.** Tools already set up stay exactly as they are; the new one is added and starts with
+  the handoff already saved in the repository. Hooks that point to a bees that was moved or removed are repaired.
+- `bees init --yes` answers both questions and `--only claude,codex` chooses the tools. Scripts without either work as
+  before: Claude Code in the repository, and nothing changed for your user.
+- Auto-enable adds Kiro's hooks in repositories that have a `.kiro` folder.
+- `.bees-backup` files keep your settings from before bees; running setup again no longer overwrites them. Codex,
+  Cursor and Antigravity hook files get a backup too.
+- `bees doctor` accepts Claude Code hooks installed for your user, and repositories that don't use Claude Code.
+
 ## 0.1.9 (2026-12-16)
 
 - **Closing a tool no longer loses the goal.** When a session ended without saved notes, the next tool got the changed

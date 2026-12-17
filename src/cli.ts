@@ -5,6 +5,7 @@ import { statsReport } from "./stats.ts";
 import { installDecisionSnippet } from "./decisions.ts";
 import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { repoRoot } from "./aidlc.ts";
 import { type AgyHookInput, handleAgyHook } from "./antigravity.ts";
 import { type ClaudeHookInput, handleClaudeHook } from "./claude.ts";
@@ -35,6 +36,7 @@ import { agentSections, type BriefSections } from "./store.ts";
 import { ensureDir, now, readJson, writeJsonAtomic } from "./util.ts";
 import { beesOn, globalSettingsPath, ignoreForAutoEnable, loadGlobal, saveGlobal } from "./global.ts";
 import type { GlobalTool } from "./init.ts";
+import { parseTools, setupRepo } from "./setup.ts";
 
 export const VERSION = "0.1.9";
 
@@ -49,14 +51,17 @@ function commercialNotice(): string {
 const CORE_HELP = `bees ${VERSION}: local session handoff between AI coding tools (AgentBees)
 
 Usage:
-  bees init [--codex] [--gemini] [--agy] [--kiro] [--cursor] [--no-claude] [--no-mcp]
-                                        Set up AgentBees in this repo (Claude Code hooks + MCP server);
-                                        --codex / --gemini / --agy also install that tool's hooks and
-                                        MCP server for your user (~/.codex, ~/.gemini, ~/.gemini/config);
-                                        --kiro adds .kiro/hooks/agentbees.json and ~/.kiro MCP;
-                                        --cursor installs ~/.cursor/hooks.json and mcp.json entries;
-                                        --decisions teaches every tool to state DECISION(id) lines
-                                        (a marked block in CLAUDE.md, AGENTS.md, GEMINI.md, .kiro/steering)
+  bees init                             Set up AgentBees in this repo: asks before it looks for your coding
+                                        tools (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Kiro), and
+                                        again before it adds hooks and the MCP server to them. Run it again
+                                        after installing another tool: it adds only the new one
+    --yes                               Answer yes to both questions
+    --only claude,codex,...             Only these tools, without asking
+    --codex --gemini --agy --kiro --cursor
+                                        Claude Code plus the named tools, writing their hooks again
+    --no-claude, --no-mcp               Leave out Claude Code, or its MCP server
+    --decisions                         Teach every tool to state DECISION(id) lines (a marked block in
+                                        CLAUDE.md, AGENTS.md, GEMINI.md, .kiro/steering)
   bees init --global [--auto-enable] [--only claude,codex,...] [--no-mcp]
                                         Set up every installed coding tool once for your user (Claude Code
                                         hooks in ~/.claude/settings.json, plus Codex, Gemini CLI, Antigravity,
@@ -95,6 +100,32 @@ Usage:
   bees mcp [--tool <tool>] [--plugin]   Run the local MCP server on stdio; --plugin: tools act only in
                                         repos set up with bees init
 `;
+
+/** Ask a yes/no question at the terminal. Enter means yes; closing the input (Ctrl+D, Ctrl+C) means no. */
+async function askYes(question: string): Promise<boolean> {
+  // Only the last line belongs to the prompt: readline redraws all of it on every key.
+  const cut = question.lastIndexOf("\n") + 1;
+  process.stdout.write(question.slice(0, cut));
+  question = question.slice(cut);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const closed = new Promise<null>((done) => rl.once("close", () => done(null)));
+    for (;;) {
+      const answer = await Promise.race([rl.question(question), closed]);
+      if (answer === null) {
+        process.stdout.write("\n");
+        return false;
+      }
+      if (/^(y|yes)?$/i.test(answer.trim())) return true;
+      if (/^(n|no)$/i.test(answer.trim())) return false;
+      question = "Please answer y or n: ";
+    }
+  } catch {
+    return false;
+  } finally {
+    rl.close();
+  }
+}
 
 async function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return "";
@@ -292,6 +323,28 @@ export async function main(argv: string[]): Promise<number> {
         return 0;
       }
       const root = repoRoot();
+      const named = ["--codex", "--gemini", "--agy", "--kiro", "--cursor"].some((f) => args.includes(f));
+      const only = args.includes("--only") ? parseTools(flag(args, "--only") ?? "") : undefined;
+      if (only && (only.unknown.length || !only.tools.length)) {
+        process.stderr.write(`${only.unknown.length ? `Not a coding tool bees knows: ${only.unknown.join(", ")}\n` : ""}Use --only with: claude, codex, gemini, agy, cursor, kiro\n`);
+        return 1;
+      }
+      // At a terminal: ask, find the coding tools, ask, set them up. --yes and --only answer in
+      // advance. Scripts without either keep the old behavior: nothing outside this repo changes unasked.
+      const yes = args.includes("--yes") || args.includes("-y") || !!only;
+      const interactive = !!process.stdin.isTTY && !!process.stdout.isTTY;
+      if (!named && (yes || interactive)) {
+        const result = await setupRepo(root, { only: only?.tools, claude: !args.includes("--no-claude"), mcp: !args.includes("--no-mcp"), yes, ask: askYes });
+        if (result.declined) {
+          process.stdout.write("Nothing was changed. To choose the tools yourself: bees init --only claude,codex\n");
+          return 0;
+        }
+        if (args.includes("--decisions")) result.lines.push(...installDecisionSnippet(root));
+        process.stdout.write(`AgentBees set up in ${root}\n${result.lines.map((l) => `  - ${l}`).join("\n")}\n`);
+        process.stdout.write("Next: restart any coding tool that is open here. The handoff loads at session start.\nInstalled another coding tool later? Run bees init again: it adds only the new one.\n");
+        process.stdout.write(commercialNotice());
+        return 0;
+      }
       const report = initRepo(root, {
         claude: !args.includes("--no-claude"),
         mcp: !args.includes("--no-mcp"),
@@ -303,6 +356,7 @@ export async function main(argv: string[]): Promise<number> {
       });
       // Opt in: teach every tool to state decisions as DECISION(id) lines, in a marked block of its instruction file.
       if (args.includes("--decisions")) report.lines.push(...installDecisionSnippet(root));
+      if (!named) report.lines.push("to set up every coding tool found here or for your user, run `bees init` in a terminal, or `bees init --yes`");
       process.stdout.write(`AgentBees set up in ${root}\n${report.lines.map((l) => `  - ${l}`).join("\n")}\n`);
       process.stdout.write("Next: open any supported coding tool here. The handoff loads at session start.\n");
       process.stdout.write(commercialNotice());

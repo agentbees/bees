@@ -51,27 +51,32 @@ Or download the standalone binary for your platform (macOS, Linux, Windows; no N
 [latest release](https://github.com/agentbees/bees/releases/latest), check it against `SHA256SUMS`, and put it on
 your PATH as `bees`.
 
-Then set up your coding tools once, and turn AgentBees on in a repository (details and other levels in
-[Set up](#set-up)):
+Then turn AgentBees on in a repository (details and other levels in [Set up](#set-up)):
 
 ```bash
-bees init --global          # once per machine: every coding tool you have installed
-cd your-repo && bees init   # once per repository
+cd your-repo && bees init   # asks, finds your coding tools, sets them up
 ```
 
-Run these before you open your coding tool: tools load the hooks when they start. The first time you open Codex, it
+Run it before you open your coding tool: tools load the hooks when they start. The first time you open Codex, it
 asks you to review the new hooks: choose **Trust all and continue**, or Codex won't receive the handoff.
 
 ## Set up
 
-Two steps: set up your coding tools once per machine, then turn AgentBees on where you want handoff.
-
 ```bash
-bees init --global          # once per machine: hooks for every coding tool you have installed
-cd your-repo && bees init   # once per repository: turns AgentBees on here
+cd your-repo && bees init
 ```
 
-Or skip the per-repo step:
+`bees init` asks before it looks for Claude Code, Codex, Gemini CLI, Antigravity, Cursor and Kiro in this repository
+(`.claude`, `.kiro`, ...) and your user folder. Then it lists what it found and the files it would change, and asks
+again before setting them up. If you say no to either, nothing changes. Nothing it looks at leaves your computer.
+
+**Installed another tool later? Run `bees init` again.** Tools already set up stay exactly as they are, the new one is
+added, and it starts with the handoff already saved in the repository.
+
+In scripts, use `bees init --yes`, or `bees init --only claude,codex` to choose the tools. Without a terminal and
+without either, `bees init` sets up Claude Code in the repository and changes nothing for your user.
+
+To turn on many repositories at once:
 
 ```bash
 bees init --global --auto-enable    # every git repo turns on the first time a coding tool runs there
@@ -89,8 +94,8 @@ cd ~/work/product && bees init --workspace   # repos inside this folder share on
 
 Where each tool's hooks live: Claude Code in `~/.claude/settings.json` (with `--global`) or the repo's
 `.claude/settings.local.json` (plain `bees init`); Codex in `~/.codex`; Gemini CLI in `~/.gemini/settings.json`;
-Antigravity in `~/.gemini/config`; Cursor in `~/.cursor`. Kiro reads hooks only from each project, so it needs
-`bees init --kiro` in each repo (its MCP server is per user). When more than one set of Claude Code hooks exists,
+Antigravity in `~/.gemini/config`; Cursor in `~/.cursor`. Kiro reads hooks only from each project, so
+`bees init` adds them in each repo (its MCP server is per user); with auto-enable, repos that have `.kiro` get them too. When more than one set of Claude Code hooks exists,
 the closest one acts: the repo's, then your user's, then the plugin's, so nothing is recorded twice. The
 [user guide](docs/guide.md) walks through every tool, everyday use and troubleshooting.
 
@@ -99,7 +104,7 @@ Using the Claude Code plugin instead? In Claude Code run `/plugin marketplace ad
 `npx @agentbees-cli/bees init --no-claude --no-mcp` (or use auto-enable). The plugin stands aside where user or
 repo hooks exist.
 
-For Codex, add `--codex` once: it installs user-level hooks in `~/.codex/hooks.json` and the MCP
+For Codex, `bees init` installs user-level hooks in `~/.codex/hooks.json` and the MCP
 server in `~/.codex/config.toml` (AI-DLC owns the project's `.codex/hooks.json`). Then in Codex type
 `/hooks`, press `t` to trust all, and `Esc`. See [plugins/codex](plugins/codex/README.md).
 
@@ -122,7 +127,8 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | Command | What it does |
 | --- | --- |
 | `bees init --global [--auto-enable] [--only <tools>]` | Set up every installed coding tool once for your user; `--auto-enable` turns on every git repo by itself |
-| `bees init [--codex] [--gemini] [--agy] [--kiro] [--cursor]` | Turn AgentBees on in this repo, plus each named tool's hooks |
+| `bees init [--yes] [--only <tools>]` | Turn AgentBees on in this repo and set up the coding tools it finds; run it again to add a new tool |
+| `bees init [--codex] [--gemini] [--agy] [--kiro] [--cursor]` | Claude Code plus the named tools, writing their hooks again |
 | `bees init --workspace [--name <name>]` | Make this folder a workspace: the repos inside it share one handoff |
 | `bees overlap [--staged] [--json]` | Files on this branch (or staged) that teammates are also changing on other branches (Pro and up) |
 | `bees overlap --git-hook` | Add a pre-commit hook that warns about those files; it never blocks a commit (Pro) |
