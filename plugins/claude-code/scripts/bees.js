@@ -478,7 +478,7 @@ ${B.join(`
 
 `,K=`AgentBees adds its hooks and MCP server to these files and keeps everything else in them. The hooks do nothing in repos where AgentBees is off.
 `;if(!await Z.ask(`${G}AgentBees adds its hooks and MCP server to these files and keeps everything else in them. The hooks do nothing in repos where AgentBees is off.
-Set up ${v3(Y)}? [Y/n] `))return{lines:[],declined:!0,added:[],kept:z}}let W=x3(b($,".bees","config.json"))?F($).store:null,X=!!W&&(W.head().seq>0||W.brief()!==null),U=[];if(z.length)U.push(`already set up, left as they are: ${v3(z)}`);if(Y.length){let V=(B)=>Y.includes(B);if(V("claude")&&YZ())U.push(...Y3(xZ(),{mcp:Z.mcp}));U.push(...H0($,{claude:V("claude"),mcp:V("claude")&&Z.mcp,codex:V("codex"),gemini:V("gemini"),agy:V("agy"),cursor:V("cursor"),kiro:V("kiro")}).lines,...X9($,Y,X))}else if(U.push(...j0($)),!Q.length)U.push("no coding tool found here or for your user: install one, then run bees init again");return{lines:U,declined:!1,added:Y,kept:z}}var y3="0.1.9";var AW=`bees ${y3}: local session handoff between AI coding tools (AgentBees)
+Set up ${v3(Y)}? [Y/n] `))return{lines:[],declined:!0,added:[],kept:z}}let W=x3(b($,".bees","config.json"))?F($).store:null,X=!!W&&(W.head().seq>0||W.brief()!==null),U=[];if(z.length)U.push(`already set up, left as they are: ${v3(z)}`);if(Y.length){let V=(B)=>Y.includes(B);if(V("claude")&&YZ())U.push(...Y3(xZ(),{mcp:Z.mcp}));U.push(...H0($,{claude:V("claude"),mcp:V("claude")&&Z.mcp,codex:V("codex"),gemini:V("gemini"),agy:V("agy"),cursor:V("cursor"),kiro:V("kiro")}).lines,...X9($,Y,X))}else if(U.push(...j0($)),!Q.length)U.push("no coding tool found here or for your user: install one, then run bees init again");return{lines:U,declined:!1,added:Y,kept:z}}var y3="0.1.10";var AW=`bees ${y3}: local session handoff between AI coding tools (AgentBees)
 
 Usage:
   bees init                             Set up AgentBees in this repo: asks before it looks for your coding
@@ -529,7 +529,7 @@ Usage:
                                         only where AgentBees is on, and not where closer hooks exist
   bees mcp [--tool <tool>] [--plugin]   Run the local MCP server on stdio; --plugin: tools act only in
                                         repos set up with bees init
-`;var V9="agentbees-handoff",B9=1;function k3($){let{store:Z}=F($);return{format:V9,version:B9,generator:`bees ${y3}`,exportedAt:new Date().toISOString(),intent:Z.intent,brief:Z.brief(),plan:E2(Z.dir),records:Z.records()}}import{appendFileSync as G9,existsSync as r5}from"node:fs";import{join as gZ}from"node:path";import{createInterface as K9}from"node:readline/promises";var G2="0.1.9",$7="bees is free for personal use, education and research. Using it at work? Commercial use needs a license, included with every paid AgentBees plan: https://agentbees.ai/#pricing";function B2(){return x0()?"":`
+`;var V9="agentbees-handoff",B9=1;function k3($){let{store:Z}=F($);return{format:V9,version:B9,generator:`bees ${y3}`,exportedAt:new Date().toISOString(),intent:Z.intent,brief:Z.brief(),plan:E2(Z.dir),records:Z.records()}}import{appendFileSync as G9,existsSync as r5}from"node:fs";import{join as gZ}from"node:path";import{createInterface as K9}from"node:readline/promises";var G2="0.1.10",$7="bees is free for personal use, education and research. Using it at work? Commercial use needs a license, included with every paid AgentBees plan: https://agentbees.ai/#pricing";function B2(){return x0()?"":`
 ${$7}
 `}var s5=`bees ${G2}: local session handoff between AI coding tools (AgentBees)
 

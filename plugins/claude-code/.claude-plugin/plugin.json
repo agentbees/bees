@@ -1,6 +1,6 @@
 {
   "name": "agentbees",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Switch AI coding tools without starting over. Every new Claude session starts with the prompts, decisions and spec progress from your last session in Claude Code, Codex, Kiro, Cursor, Gemini CLI or Antigravity. Active only in repos you turn on with bees init.",
   "author": {
     "name": "AgentBees",

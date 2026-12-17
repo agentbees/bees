@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.10 (2026-12-17)
 
 - **`bees init` sets up every coding tool you use.** It asks before looking for Claude Code, Codex, Gemini CLI,
   Antigravity, Cursor and Kiro in the repository and your user folder, then lists the files it would change and asks
@@ -14,6 +14,8 @@
 - `.bees-backup` files keep your settings from before bees; running setup again no longer overwrites them. Codex,
   Cursor and Antigravity hook files get a backup too.
 - `bees doctor` accepts Claude Code hooks installed for your user, and repositories that don't use Claude Code.
+- Releases: re-running a release keeps the GitHub release that already exists, and the automatic Homebrew and Scoop
+  commit is signed off.
 
 ## 0.1.9 (2026-12-16)
 

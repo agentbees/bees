@@ -310,6 +310,14 @@ jobs:
             ${pip:+"$pip"} \
             "Or download the standalone binary for your platform below (check it against SHA256SUMS)." \
             "Changes: see CHANGELOG.md.")
+          # A re-run (after fixing PyPI, say) finds the release already there. Its files stay as people downloaded
+          # them; only the notes are refreshed, so they mention pip once PyPI has the version.
+          existing=$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets --jq 'select(.isDraft | not) | .assets[].name' 2>/dev/null || true)
+          if grep -qx SHA256SUMS <<< "$existing"; then
+            gh release edit "$GITHUB_REF_NAME" --notes "$notes"
+            echo "::notice::The GitHub release $GITHUB_REF_NAME already exists: kept its files, refreshed its notes."
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" artifacts/npm-package/*.tgz artifacts/binaries/bin/* artifacts/binaries/wheels/*.whl artifacts/binaries/sdkman/*.zip \
             --title "AgentBees $version" --notes "$notes" --verify-tag
 
@@ -345,10 +353,13 @@ jobs:
           if git diff --cached --quiet; then echo "Already up to date"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Homebrew and Scoop: bees $version"
+          git commit -s -m "Homebrew and Scoop: bees $version"
           if git push origin HEAD:main; then exit 0; fi
           echo "::notice::main didn't accept a direct push, so opening a pull request instead."
           branch="release/package-managers-$version"
+          if [ -n "$(gh pr list --head "$branch" --state open --json url --jq '.[].url')" ]; then
+            echo "The pull request for bees $version is already open"; exit 0
+          fi
           git push --force origin "HEAD:refs/heads/$branch"
           gh pr create --base main --head "$branch" --title "Homebrew and Scoop: bees $version" \
             --body "Updates Formula/bees.rb and bucket/bees.json for $GITHUB_REF_NAME. Merge it so \`brew upgrade bees\` and \`scoop update bees\` get the new version."

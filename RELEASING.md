@@ -113,7 +113,7 @@ afterwards the project's **Settings → Publishing**), choose **GitHub**, and en
 | Environment name | `pypi` |
 
 Then create the **pypi** environment in GitHub (Settings → Environments → New environment). A pending publisher
-reserves the project name until the first release uses it.
+does **not** reserve the project name: until the first release uses it, someone else can still take the name.
 
 ## Homebrew and Scoop: nothing to set up
 
@@ -184,5 +184,6 @@ every release waits for a maintainer's approval.
 | SDKMAN! job: HTTP 409 | That version is already on SDKMAN!; nothing to do |
 | A **Verify** job fails on one platform | That binary or wheel doesn't run there; nothing is published to PyPI or released until it does |
 
-A failed release publishes nothing; fix the cause and re-run the workflow from the same tag (Actions → the run
-→ Re-run jobs).
+Fix the cause and re-run the failed jobs from the same tag (Actions → the run → Re-run failed jobs). Steps that
+already published are not repeated: npm, PyPI and the GitHub release keep what they have. If npm itself failed,
+nothing was published.
