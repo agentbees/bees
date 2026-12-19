@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.11 (2026-12-19)
 
 - **Codex verified in a live session.** Session start (with the handoff), prompts, file edits, the task list,
   replies and decisions all reach bees. Two bugs it found are fixed:
