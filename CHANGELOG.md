@@ -11,6 +11,11 @@
 - **Kiro CLI verified in a live session** (kiro-cli 2.35 on the v3 engine). Its Stop hook carries no reply, so the
   agent's reply and decisions were lost; bees now reads them from Kiro's session file
   (`~/.kiro/sessions/…/messages.jsonl`), which Kiro writes before the hook runs.
+- **Antigravity CLI verified in a live session** (agy 1.6.1). Session start, prompts, file edits and commands
+  arrived; two gaps are fixed:
+  - agy's task-list tool, `update_steps`, is now recorded as the plan.
+  - agy's transcript (`transcript_full.jsonl`) marks steps by type, not role, so its reply and decisions were missed;
+    bees now reads `USER_INPUT`, `PLANNER_RESPONSE` and tool-result steps.
 - Decisions stated in progress notes earlier in a turn are recorded too, not only those in the final reply.
 - For testing with real tools: `.bees/hooks-seen.json` keeps the last time each hook event arrived (local, not
   committed), and `BEES_CAPTURE=<folder>` saves every hook payload, secrets masked. `scripts/live/` makes a test repo

@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CodexHookInput, handleCodexHook } from "../src/codex.ts";
 import { handleKiroHook, kiroCliTurn } from "../src/kiro.ts";
+import { handleAgyHook } from "../src/antigravity.ts";
+import { lastReply } from "../src/transcript.ts";
 import { parseDecisions } from "../src/decisions.ts";
 import { DEFAULT_CONFIG } from "../src/handoff.ts";
 import { Store } from "../src/store.ts";
@@ -109,6 +111,41 @@ describe("found in live Kiro CLI runs", () => {
     }
     const records = new Store(root, "default").recordsSince(0);
     expect(records.filter((r) => r.kind === "reply").map((r) => r.text)).toEqual(["I added subtract."]);
+    expect(records.filter((r) => r.kind === "decision").map((r) => r.summary)).toEqual(["Decision test-runner: node:test"]);
+  });
+});
+
+/** An agy transcript_full.jsonl in the shape agy 1.6 writes (trimmed from a live run). */
+function agyTranscript(): string {
+  const dir = mkdtempSync(join(tmpdir(), "bees-agy-"));
+  const path = join(dir, "transcript_full.jsonl");
+  const steps = [
+    { step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", content: "<USER_REQUEST>\nAdd subtract\n</USER_REQUEST>" },
+    { step_index: 1, source: "SYSTEM_SDK", type: "SYSTEM_MESSAGE", content: "system notes" },
+    { step_index: 2, source: "MODEL", type: "PLANNER_RESPONSE", content: "Plan first.\n\nDECISION(test-runner): node:test", tool_calls: [{ name: "update_steps", args: { steps: [{ status: "in_progress", title: "Add it" }] } }] },
+    { step_index: 3, source: "MODEL", type: "GENERIC", content: "OK" },
+    { step_index: 4, source: "MODEL", type: "PLANNER_RESPONSE", tool_calls: [{ name: "run_command", args: { CommandLine: "node --test" } }] },
+    { step_index: 5, source: "MODEL", type: "GENERIC", content: "Command exited with code 0." },
+    { step_index: 6, source: "MODEL", type: "PLANNER_RESPONSE", content: "Done: subtract added." },
+  ];
+  writeFileSync(path, steps.map((s) => JSON.stringify(s)).join("\n") + "\n");
+  return path;
+}
+
+describe("found in live Antigravity CLI runs", () => {
+  test("the reply is read from agy's step transcript", () => {
+    expect(lastReply("antigravity", agyTranscript())).toBe("Done: subtract added.");
+  });
+
+  test("update_steps is recorded as the plan, and the reply and an earlier decision are recorded at Stop", () => {
+    const root = gitRepo();
+    const base = { conversationId: "c1", workspacePaths: [root], cwd: root };
+    handleAgyHook("SessionStart", base);
+    handleAgyHook("PostToolUse", { ...base, toolCall: { name: "update_steps", args: { steps: [{ status: "done", title: "Inspect" }, { status: "pending", title: "Add subtract" }] } }, result: "OK" });
+    handleAgyHook("Stop", { ...base, transcriptPath: agyTranscript() });
+    const records = new Store(root, "default").recordsSince(0);
+    expect(records.some((r) => r.kind === "plan")).toBe(true);
+    expect(records.filter((r) => r.kind === "reply").map((r) => r.text)).toEqual(["Done: subtract added."]);
     expect(records.filter((r) => r.kind === "decision").map((r) => r.summary)).toEqual(["Decision test-runner: node:test"]);
   });
 });

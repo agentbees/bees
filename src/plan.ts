@@ -14,7 +14,7 @@ import { readJson, truncate, writeJsonAtomic } from "./util.ts";
  *   - Gemini CLI: write_todos {todos:[{description, status}]};
  *   - Cursor: TodoWrite / todo_write {todos:[{id, content, status}], merge};
  *   - Kiro: todo_list (create with tasks, complete with indices or ids);
- *   - Antigravity CLI: its task-list tool (any of the shapes above).
+ *   - Antigravity CLI: update_steps {steps:[{title, status}]} (the whole list; seen live in agy 1.6).
  * Unknown shapes are read loosely: a list of items with some text and a status.
  */
 
@@ -45,6 +45,7 @@ const WHOLE_LIST_TOOLS = new Set([
   "update_task_list",
   "task_list",
   "write_task_list",
+  "update_steps",
   "plan",
 ]);
 const ADD_TOOLS = new Set(["TaskCreate", "task_create", "create_task", "add_todo"]);
