@@ -492,6 +492,13 @@ export function installCursor(launch = beesLaunch()): string[] {
   ];
 }
 
+/** True when Cursor has its own AgentBees hooks for this repo: in the project's .cursor/hooks.json or the user's. */
+export function cursorHasBeesHooks(root: string): boolean {
+  const project = join(root, ".cursor", "hooks.json");
+  if (existsSync(project) && readFileSync(project, "utf8").includes(" hook cursor ")) return true;
+  return cursorHooksInstalled().length > 0;
+}
+
 export function cursorHooksInstalled(): string[] {
   const text = existsSync(join(cursorHome(), "hooks.json")) ? readFileSync(join(cursorHome(), "hooks.json"), "utf8") : "";
   return CURSOR_EVENTS.filter((event) => text.includes(` hook cursor ${event}"`));

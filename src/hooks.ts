@@ -169,9 +169,11 @@ export function recordReply(root: string, tool: string, session: string, reply: 
   const { store, state } = openStore(root);
   let masked = mask(words);
   if (masked.length > MAX_REPLY) masked = `${masked.slice(0, MAX_REPLY)}\n… (reply shortened; the full text is in bees transcripts)`;
-  const last = store.records().filter((r) => r.session === session && (r.kind === "reply" || r.kind === "prompt")).at(-1);
-  if (last?.kind === "reply" && last.text === masked) return;
-  store.append({ ...base(tool, session, "reply", masked, state.stageSlug), text: masked });
+  store.withWriteLock(() => {
+    const last = store.records().filter((r) => r.session === session && (r.kind === "reply" || r.kind === "prompt")).at(-1);
+    if (last?.kind === "reply" && last.text === masked) return;
+    store.append({ ...base(tool, session, "reply", masked, state.stageSlug), text: masked });
+  });
   recordDecisionsFrom(root, tool, session, words);
 }
 

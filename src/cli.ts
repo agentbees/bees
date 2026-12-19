@@ -10,11 +10,11 @@ import { repoRoot } from "./aidlc.ts";
 import { type AgyHookInput, handleAgyHook } from "./antigravity.ts";
 import { type ClaudeHookInput, handleClaudeHook } from "./claude.ts";
 import { type CodexHookInput, handleCodexHook } from "./codex.ts";
-import { type CursorHookInput, handleCursorHook } from "./cursor.ts";
+import { type CursorHookInput, cursorEventFor, handleCursorHook, isCursorPayload } from "./cursor.ts";
 import { type GeminiHookInput, handleGeminiHook } from "./gemini.ts";
 import { handleKiroHook, type KiroHookInput } from "./kiro.ts";
 import { buildContext, handoff, loadConfig, openStore, rebuildBrief, statusText } from "./handoff.ts";
-import { beesLaunch, doctor, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
+import { beesLaunch, cursorHasBeesHooks, doctor, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
 import { serve, transcriptText } from "./mcp.ts";
 import { asCategory, knowledgeText, remember, rememberFromBrief } from "./knowledge.ts";
 import { formatHits, search } from "./search.ts";
@@ -243,7 +243,7 @@ export async function main(argv: string[]): Promise<number> {
 
     case "hook": {
       // Hooks must never break the coding tool: always exit 0, log problems to .bees/bees.log.
-      const [tool, event] = args;
+      let [tool, event] = args;
       const raw = await readStdin();
       let input: ClaudeHookInput = {};
       try {
@@ -252,6 +252,13 @@ export async function main(argv: string[]): Promise<number> {
         input = {};
       }
       try {
+        // A Claude Code hook that Cursor ran: record it as Cursor, once. When Cursor has its own bees hooks they
+        // record the event, so this one stands aside.
+        if (tool === "claude" && event && isCursorPayload(input as Record<string, unknown>)) {
+          if (cursorHasBeesHooks(hookRootFor("cursor", input as Record<string, unknown>))) return 0;
+          event = cursorEventFor(event, input as Record<string, unknown>);
+          tool = "cursor";
+        }
         if (!event) return 0;
         try {
           captureHook(tool ?? "unknown", event, raw);

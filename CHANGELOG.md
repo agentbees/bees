@@ -16,6 +16,15 @@
   - agy's task-list tool, `update_steps`, is now recorded as the plan.
   - agy's transcript (`transcript_full.jsonl`) marks steps by type, not role, so its reply and decisions were missed;
     bees now reads `USER_INPUT`, `PLANNER_RESPONSE` and tool-result steps.
+- **Cursor verified in a live session** (cursor-agent 2026.12.15). Three fixes:
+  - Cursor also runs Claude Code plugin hooks, so with the bees Claude Code plugin installed every Cursor event was
+    logged twice, once as Claude Code. Those hooks are now recorded as Cursor, and skipped when Cursor has its own bees
+    hooks.
+  - Cursor's to-do tool sends no hook; bees reads the turn's to-do calls from Cursor's transcript at the end of the
+    turn, including updates that carry only an id and a status.
+  - Cursor sends `stop` and `afterAgentResponse` at the same moment, which logged the reply and decisions twice.
+- Writes to the log now take a short lock, so hooks running at the same moment (two tools, or two events of one tool)
+  can't give two records the same number or both add the same reply or decision.
 - Gemini CLI support stays but is not verified live: its Google sign-in now refuses personal accounts, which Google
   moved to Antigravity CLI. The README says so and points individual developers to Antigravity CLI.
 - Decisions stated in progress notes earlier in a turn are recorded too, not only those in the final reply.

@@ -1,12 +1,14 @@
 // Bugs found by running the coding tools for real (scripts/live), kept as tests so they stay fixed.
 import { describe, expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CodexHookInput, handleCodexHook } from "../src/codex.ts";
 import { handleKiroHook, kiroCliTurn } from "../src/kiro.ts";
 import { handleAgyHook } from "../src/antigravity.ts";
+import { cursorTodoCalls } from "../src/cursor.ts";
+import { nextPlan, type PlanStep } from "../src/plan.ts";
 import { lastReply } from "../src/transcript.ts";
 import { parseDecisions } from "../src/decisions.ts";
 import { DEFAULT_CONFIG } from "../src/handoff.ts";
@@ -149,3 +151,80 @@ describe("found in live Antigravity CLI runs", () => {
     expect(records.filter((r) => r.kind === "decision").map((r) => r.summary)).toEqual(["Decision test-runner: node:test"]);
   });
 });
+
+const BEES = join(import.meta.dir, "..", "src", "bees.ts");
+
+/** Run `bees hook <tool> <event>` as its own process, as the coding tool does. */
+function hookProcess(root: string, tool: string, event: string, input: Record<string, unknown>): Promise<void> {
+  const env = { ...process.env, BEES_CURSOR_HOME: join(root, ".no-user-cursor") } as Record<string, string>;
+  delete env.BEES_ROOT;
+  delete env.CLAUDE_PROJECT_DIR;
+  delete env.BEES_CAPTURE;
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [BEES, "hook", tool, event], { cwd: root, env, stdio: ["pipe", "ignore", "ignore"] });
+    child.on("close", () => done());
+    child.stdin.end(JSON.stringify(input));
+  });
+}
+
+function records(root: string) {
+  return new Store(root, "default").recordsSince(0);
+}
+
+describe("found in live Cursor runs", () => {
+  const cursorPayload = (root: string, extra: Record<string, unknown> = {}) => ({ conversation_id: "cu1", session_id: "cu1", cursor_version: "2026.12.15", workspace_roots: [root], ...extra });
+
+  test("a Claude Code hook that Cursor runs is recorded once, as Cursor", async () => {
+    const root = gitRepo();
+    await hookProcess(root, "claude", "SessionStart", cursorPayload(root, { hook_event_name: "sessionStart" }));
+    await hookProcess(root, "claude", "UserPromptSubmit", cursorPayload(root, { hook_event_name: "beforeSubmitPrompt", prompt: "Add subtract" }));
+    expect(records(root).map((r) => `${r.tool} ${r.kind}`)).toEqual(["cursor session_start", "cursor prompt"]);
+  });
+
+  test("a Claude Code hook that Cursor runs stands aside when Cursor has its own bees hooks", async () => {
+    const root = gitRepo();
+    mkdirSync(join(root, ".cursor"), { recursive: true });
+    writeFileSync(join(root, ".cursor", "hooks.json"), JSON.stringify({ version: 1, hooks: { sessionStart: [{ command: "bees hook cursor sessionStart" }] } }));
+    await hookProcess(root, "claude", "SessionStart", cursorPayload(root, { hook_event_name: "sessionStart" }));
+    await hookProcess(root, "cursor", "sessionStart", cursorPayload(root, { hook_event_name: "sessionStart" }));
+    expect(records(root).map((r) => `${r.tool} ${r.kind}`)).toEqual(["cursor session_start"]);
+  });
+
+  test("stop and afterAgentResponse arriving together record the reply and decision once", async () => {
+    const root = gitRepo();
+    const reply = "Done.\n\nDECISION(test-runner): node:test";
+    await hookProcess(root, "cursor", "sessionStart", cursorPayload(root));
+    await Promise.all([
+      hookProcess(root, "cursor", "stop", cursorPayload(root, { status: "completed", transcript_path: agentTranscript(reply) })),
+      hookProcess(root, "cursor", "afterAgentResponse", cursorPayload(root, { text: reply })),
+    ]);
+    const all = records(root);
+    expect(all.filter((r) => r.kind === "reply")).toHaveLength(1);
+    expect(all.filter((r) => r.kind === "decision")).toHaveLength(1);
+    expect(new Set(all.map((r) => r.seq)).size).toBe(all.length); // no two records share a number
+  });
+
+  test("this turn's to-do calls are read from the transcript, and {id, status} merges update the list", () => {
+    const path = agentTranscript("Done.", [
+      { merge: false, todos: [{ id: "1", content: "Inspect", status: "in_progress" }, { id: "2", content: "Add subtract", status: "pending" }] },
+      { merge: true, todos: [{ id: "1", status: "completed" }, { id: "2", status: "in_progress" }] },
+    ]);
+    let plan: PlanStep[] = [];
+    for (const call of cursorTodoCalls(path)) plan = nextPlan("TodoWrite", call, undefined, plan) ?? plan;
+    expect(plan.map((s) => `${s.status} ${s.text}`)).toEqual(["done Inspect", "in_progress Add subtract"]);
+  });
+});
+
+/** A Cursor agent transcript: an earlier turn, then this turn's to-do calls and the final reply. */
+function agentTranscript(reply: string, todos: Record<string, unknown>[] = []): string {
+  const path = join(mkdtempSync(join(tmpdir(), "bees-cursor-")), "t.jsonl");
+  const lines = [
+    { role: "user", message: { content: [{ type: "text", text: "earlier" }] } },
+    { role: "assistant", message: { content: [{ type: "tool_use", name: "CallDynamicTool", input: { namespace: "cursor", toolName: "TodoWrite", arguments: { merge: false, todos: [{ id: "9", content: "Old", status: "pending" }] } } }] } },
+    { role: "user", message: { content: [{ type: "text", text: "Add subtract" }] } },
+    ...todos.map((args) => ({ role: "assistant", message: { content: [{ type: "tool_use", name: "CallDynamicTool", input: { namespace: "cursor", toolName: "TodoWrite", arguments: args } }] } })),
+    { role: "assistant", message: { content: [{ type: "text", text: reply }] } },
+  ];
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  return path;
+}

@@ -104,14 +104,29 @@ export function nextPlan(name: string, input: Record<string, unknown>, response:
       const wanted = marks.map(String);
       return previous.map((s, i) => (wanted.includes(String(i)) || (s.id !== undefined && wanted.includes(s.id)) ? { ...s, status: "done" } : s));
     }
+    if (input.merge === true && previous.length && Array.isArray(listIn(input))) {
+      // Cursor: merge updates items by id and adds new ones. An update can carry only {id, status} (seen live).
+      const out = previous.map((s) => ({ ...s }));
+      let changed = false;
+      for (const raw of listIn(input) as unknown[]) {
+        if (!raw || typeof raw !== "object") continue;
+        const it = raw as Record<string, unknown>;
+        const id = it.id ?? it.taskId ?? it.task_id;
+        const text = textOf(it);
+        const at = id === undefined ? -1 : out.findIndex((s) => s.id === String(id));
+        if (at >= 0) {
+          if (it.status !== undefined) out[at]!.status = normaliseStatus(it.status);
+          if (text) out[at]!.text = truncate(mask(text), 300);
+          changed = true;
+        } else if (text) {
+          out.push({ id: id !== undefined ? String(id) : String(out.length + 1), text: truncate(mask(text), 300), status: it.status !== undefined ? normaliseStatus(it.status) : "open" });
+          changed = true;
+        }
+      }
+      return changed ? out : null;
+    }
     const steps = stepsFrom(listIn(input));
     if (!steps.length) return command === "clear" || command === "delete" ? [] : null;
-    if (input.merge === true && previous.length) {
-      // Cursor: merge updates items by id and adds new ones.
-      const out = previous.map((s) => steps.find((n) => n.id !== undefined && n.id === s.id) ?? s);
-      for (const n of steps) if (!previous.some((s) => s.id === n.id)) out.push(n);
-      return out;
-    }
     return steps;
   }
   if (ADD_TOOLS.has(name)) {

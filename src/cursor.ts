@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { fileRef, preCompact, recordPrompt, recordReply, recordToolEvent, relPath, sessionEnd, sessionStart, stop, type ToolEvent } from "./hooks.ts";
@@ -42,6 +42,33 @@ export interface CursorHookInput {
 }
 
 const TOOL = "cursor";
+
+const FROM_CLAUDE: Record<string, string> = {
+  SessionStart: "sessionStart",
+  UserPromptSubmit: "beforeSubmitPrompt",
+  PostToolUse: "postToolUse",
+  PostToolUseFailure: "postToolUseFailure",
+  PreCompact: "preCompact",
+  Stop: "stop",
+  SessionEnd: "sessionEnd",
+};
+const CURSOR_HOOK_EVENTS = new Set(Object.values(FROM_CLAUDE).concat("afterAgentResponse"));
+
+/**
+ * Cursor also runs Claude Code plugin hooks (Settings → Agents → Third-Party Imports), and hands them its own
+ * payload, with cursor_version (seen live in cursor-agent 2026.12.15). Without this, a Cursor session was logged
+ * twice: once as Cursor and once as Claude Code.
+ */
+export function isCursorPayload(input: Record<string, unknown>): boolean {
+  return typeof input.cursor_version === "string" && input.cursor_version.length > 0;
+}
+
+/** The Cursor event for a Claude Code hook that Cursor ran; undefined when Cursor has no such event. */
+export function cursorEventFor(claudeEvent: string, input: Record<string, unknown>): string | undefined {
+  const named = typeof input.hook_event_name === "string" ? input.hook_event_name : "";
+  if (CURSOR_HOOK_EVENTS.has(named)) return named;
+  return FROM_CLAUDE[claudeEvent];
+}
 const SKIP_TOOLS = new Set(["Read", "Glob", "Grep", "LS", "ListDir", "SemanticSearch", "WebSearch", "WebFetch", "TodoWrite", "ReadLints"]);
 const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "StrReplace", "Delete"]);
 
@@ -77,6 +104,8 @@ export function handleCursorHook(event: string, input: CursorHookInput): string 
       preCompact(root, TOOL, session);
       return undefined;
     case "stop": {
+      // Cursor sends no hook for its to-do tool: replay this turn's to-do calls from the transcript.
+      for (const args of cursorTodoCalls(input.transcript_path)) recordPlanTool(root, TOOL, session, "TodoWrite", args);
       // afterAgentResponse normally carries the reply; the transcript is the fallback (an identical reply is skipped).
       recordReply(root, TOOL, session, lastReply(TOOL, input.transcript_path), turnText(TOOL, input.transcript_path));
       recordShellChanges(root, TOOL, session);
@@ -112,4 +141,43 @@ export function cursorToolEvent(root: string, input: CursorHookInput): ToolEvent
     return { kind: "command", summary: `Sub-agent ${agent}: ${String(toolInput.description ?? toolInput.prompt ?? "")}`, agent };
   }
   return { kind: "command", summary: `Tool ${name}` };
+}
+
+/**
+ * This turn's to-do list calls, oldest first, from Cursor's transcript (agent-transcripts/<id>/<id>.jsonl). Cursor runs
+ * TodoWrite through CallDynamicTool {namespace: "cursor", toolName: "TodoWrite", arguments} and fires no postToolUse
+ * for it (seen live in cursor-agent 2026.12.15). Exported for tests.
+ */
+export function cursorTodoCalls(path: string | null | undefined): Record<string, unknown>[] {
+  if (!path) return [];
+  try {
+    if (!existsSync(path) || statSync(path).size > 32 * 1024 * 1024) return [];
+    let calls: Record<string, unknown>[] = [];
+    for (const line of readFileSync(path, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      let item: { role?: string; message?: { content?: unknown } };
+      try {
+        item = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (item.role === "user") {
+        calls = []; // a new turn
+        continue;
+      }
+      const content = item.message?.content;
+      if (item.role !== "assistant" || !Array.isArray(content)) continue;
+      for (const part of content as Array<Record<string, unknown>>) {
+        if (part?.type !== "tool_use") continue;
+        const input = (part.input ?? {}) as Record<string, unknown>;
+        const name = String(part.name ?? "");
+        const dynamic = name === "CallDynamicTool" && /^todo_?write$/i.test(String(input.toolName ?? ""));
+        const args = dynamic ? input.arguments : /^todo_?write$/i.test(name) ? input : undefined;
+        if (args && typeof args === "object") calls.push(args as Record<string, unknown>);
+      }
+    }
+    return calls;
+  } catch {
+    return [];
+  }
 }

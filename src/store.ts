@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { ensureDir, machineId, now, readJson, sha, writeFileAtomic, writeJsonAtomic } from "./util.ts";
 import { branchFor } from "./git.ts";
@@ -101,6 +101,17 @@ export interface Lock {
 }
 
 export const LOCK_STALE_MS = 10 * 60 * 1000;
+
+// Hooks of one tool can run at the same moment (Cursor sends stop and afterAgentResponse together; Cursor also runs
+// Claude Code plugin hooks beside its own), so writes to the log take a short lock. It never blocks a tool for long:
+// after WRITE_LOCK_WAIT_MS the write goes ahead without it, and a lock older than WRITE_LOCK_STALE_MS is broken.
+const WRITE_LOCK_WAIT_MS = 3_000;
+const WRITE_LOCK_STALE_MS = 10_000;
+const heldWriteLocks = new Map<string, number>(); // lock path -> depth, so nested writes in one process don't wait
+
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 const KEEP_BRIEFS = 2;
 
 /** One intent's handoff store: .bees/handoffs/<intent-id>/ */
@@ -137,7 +148,48 @@ export class Store {
     return { seq: record.seq, hash: sha(last), stage: record.stage };
   }
 
+  /**
+   * Run `fn` holding this log's write lock: use it around a read-check-append (skip a record already there) so two
+   * hooks running together can't both append it.
+   */
+  withWriteLock<T>(fn: () => T): T {
+    const lockPath = join(this.dir, "write.lock");
+    const depth = heldWriteLocks.get(lockPath) ?? 0;
+    let held = depth > 0;
+    if (!held) {
+      ensureDir(this.dir);
+      const deadline = Date.now() + WRITE_LOCK_WAIT_MS;
+      while (!held && Date.now() < deadline) {
+        try {
+          mkdirSync(lockPath);
+          held = true;
+        } catch {
+          try {
+            if (Date.now() - statSync(lockPath).mtimeMs > WRITE_LOCK_STALE_MS) rmSync(lockPath, { recursive: true, force: true });
+            else pause(10);
+          } catch {
+            // the lock went away between the two calls: try again
+          }
+        }
+      }
+    }
+    heldWriteLocks.set(lockPath, depth + 1);
+    try {
+      return fn();
+    } finally {
+      heldWriteLocks.set(lockPath, depth);
+      if (depth === 0) {
+        heldWriteLocks.delete(lockPath);
+        if (held) rmSync(lockPath, { recursive: true, force: true });
+      }
+    }
+  }
+
   append(input: NewRecord): ChangeRecord {
+    return this.withWriteLock(() => this.appendLocked(input));
+  }
+
+  private appendLocked(input: NewRecord): ChangeRecord {
     ensureDir(this.dir);
     const head = this.head();
     const branch = input.branch ?? branchFor(this.root, input.files?.[0]?.path);
