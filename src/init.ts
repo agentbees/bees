@@ -171,6 +171,7 @@ const GITIGNORE_BLOCK = [
   ".bees/handoffs/*/sync.json",
   ".bees/sync-spawned",
   ".bees/activity.json",
+  ".bees/hooks-seen.json",
   ".bees/overlap-warned.json",
   ".bees/plugin.json",
   ".bees/handoffs/*/spec-tasks.json",

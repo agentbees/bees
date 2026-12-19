@@ -251,6 +251,18 @@ export function lastClaudeReply(path: string): string | undefined {
 export function lastReply(tool: string, path: string | null | undefined): string | undefined {
   if (!path) return undefined;
   if (tool === "claude-code") return lastClaudeReply(path);
+  return turnReplies(tool, path, true);
+}
+
+/**
+ * Everything the agent wrote in the current turn (since the person's last message), progress notes between tool
+ * calls included. Agents often state a DECISION(id) line in a note partway through, not in the final reply.
+ */
+export function turnText(tool: string, path: string | null | undefined): string | undefined {
+  return path ? turnReplies(tool, path, false) : undefined;
+}
+
+function turnReplies(tool: string, path: string, lastStepOnly: boolean): string | undefined {
   try {
     if (!existsSync(path)) return undefined;
     const size = statSync(path).size;
@@ -269,7 +281,7 @@ export function lastReply(tool: string, path: string | null | undefined): string
       const raw = raws[i]!;
       if (raw.role === "user") break;
       if (raw.role === "assistant" && raw.text.trim()) parts.unshift(raw.text.trim());
-      if (parts.length && raw.role === "tool") break; // text before the last tool call belongs to earlier steps
+      if (lastStepOnly && parts.length && raw.role === "tool") break; // text before the last tool call belongs to earlier steps
     }
     return parts.length ? parts.join("\n\n") : undefined;
   } catch {

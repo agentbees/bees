@@ -396,7 +396,7 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.
 - Two sessions appending at the same instant are not serialised yet.
-- Codex support is tested against payload shapes documented by AI-DLC's Codex harness, not yet in a live Codex session.
+- Codex support is verified live (codex-cli 0.151): session start with the handoff, prompts, file edits, task list, replies and decisions all arrive. Compaction events (PreCompact, PostCompact) have not been seen live yet.
 - Two Codex terminals open on the same repo and machine: the second closes the first in the log.
 - Gemini CLI support is built from its published hook reference, not yet run in a live Gemini CLI; the extension's `hooks/hooks.json` shape is unconfirmed.
 - Antigravity CLI support is built from https://antigravity.google/docs/hooks/, not yet run in a live agy; the docs show two shapes for `SessionStart` / `Stop` handlers and the package follows the example.

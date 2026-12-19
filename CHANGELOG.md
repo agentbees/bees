@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Codex verified in a live session.** Session start (with the handoff), prompts, file edits, the task list,
+  replies and decisions all reach bees. Two bugs it found are fixed:
+  - A `DECISION(id)` line written with the label in backticks or bold (`` `DECISION(x):` ``, as Codex does) is now
+    recorded.
+  - When the agent saved its notes partway through a turn, files it had already edited were logged a second time as
+    "changed outside the edit tools". This affected every tool.
+- Decisions stated in progress notes earlier in a turn are recorded too, not only those in the final reply.
+- For testing with real tools: `.bees/hooks-seen.json` keeps the last time each hook event arrived (local, not
+  committed), and `BEES_CAPTURE=<folder>` saves every hook payload, secrets masked. `scripts/live/` makes a test repo
+  and checks what arrived.
+
 ## 0.1.10 (2026-12-17)
 
 - **`bees init` sets up every coding tool you use.** It asks before looking for Claude Code, Codex, Gemini CLI,

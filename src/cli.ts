@@ -37,6 +37,7 @@ import { ensureDir, now, readJson, writeJsonAtomic } from "./util.ts";
 import { beesOn, globalSettingsPath, ignoreForAutoEnable, loadGlobal, saveGlobal } from "./global.ts";
 import type { GlobalTool } from "./init.ts";
 import { parseTools, setupRepo } from "./setup.ts";
+import { captureHook, noteHookSeen } from "./live.ts";
 
 export const VERSION = "0.1.10";
 
@@ -252,6 +253,11 @@ export async function main(argv: string[]): Promise<number> {
       }
       try {
         if (!event) return 0;
+        try {
+          captureHook(tool ?? "unknown", event, raw);
+        } catch {
+          // live-test capture must never break a hook
+        }
         const hookRoot = hookRootFor(tool!, input as Record<string, unknown>);
         if (args.includes("--plugin") || args.includes("--user")) {
           // Plugin hooks and user-level hooks (bees init --global) fire in every project: act only where AgentBees
@@ -262,6 +268,11 @@ export async function main(argv: string[]): Promise<number> {
             if (userHasBeesHooks()) return 0;
             if (event === "SessionStart") writeJsonAtomic(pluginMarkerPath(hookRoot), { lastSeen: now() });
           }
+        }
+        try {
+          noteHookSeen(hookRoot, tool!, event);
+        } catch (error) {
+          logError(hookRoot, error);
         }
         const session = sessionOf(input as Record<string, unknown>);
         const ctx: HookContext = { tool: tool!, event, phase: phaseOf(tool!, event), root: hookRoot, session, toolId: TOOL_IDS[tool!] ?? tool!, input: input as Record<string, unknown> };

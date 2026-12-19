@@ -157,12 +157,14 @@ export function recordPrompt(root: string, tool: string, session: string, prompt
 const MAX_REPLY = 8_000;
 
 /**
- * The agent's reply at the end of a turn. Same privacy as prompts: kept locally, synced only when the
+ * The agent's reply at the end of a turn (and, with `turn`, the decisions stated anywhere in the turn). Same privacy as prompts: kept locally, synced only when the
  * org and the repo share prompt text. A repeat of the last reply in the session (a Stop that fired again
  * after a brief request) is skipped.
  */
-export function recordReply(root: string, tool: string, session: string, reply: string | undefined): void {
+export function recordReply(root: string, tool: string, session: string, reply: string | undefined, turn?: string): void {
   const words = (reply ?? "").trim();
+  // DECISION lines can be in a progress note earlier in the turn, not only in the final reply.
+  if (turn?.trim()) recordDecisionsFrom(root, tool, session, turn);
   if (!words) return;
   const { store, state } = openStore(root);
   let masked = mask(words);

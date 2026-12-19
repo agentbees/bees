@@ -5,7 +5,7 @@ import { fileRef, preCompact, recordPrompt, recordReply, recordToolEvent, relPat
 import { truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { toolNotes } from "./extensions.ts";
-import { lastReply } from "./transcript.ts";
+import { lastReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordShellChanges, recordStopped } from "./turnend.ts";
@@ -78,7 +78,7 @@ export function handleCursorHook(event: string, input: CursorHookInput): string 
       return undefined;
     case "stop": {
       // afterAgentResponse normally carries the reply; the transcript is the fallback (an identical reply is skipped).
-      recordReply(root, TOOL, session, lastReply(TOOL, input.transcript_path));
+      recordReply(root, TOOL, session, lastReply(TOOL, input.transcript_path), turnText(TOOL, input.transcript_path));
       recordShellChanges(root, TOOL, session);
       if (input.status === "error") recordStopped(root, TOOL, session, "error");
       const answer = stop(root, false);

@@ -13,7 +13,8 @@ import { truncate } from "./util.ts";
  *     Gemini CLI ask_user, and the Kiro, Cursor and Antigravity equivalents).
  */
 
-const LINE = /^\s*[-*]?\s*\**(DECISION|RATIONALE|STATUS)\(([^)\s]{1,60})\)\**\s*:\s*(.+?)\s*$/gim;
+// Agents dress the label up: "- **DECISION(x):** …", "- `DECISION(x):` …" (Codex, seen live), "1. DECISION(x): …".
+const LINE = /^\s*(?:[-*]|\d+\.)?\s*[*_`]*(DECISION|RATIONALE|STATUS)\(([^)\s]{1,60})\)[*_`]*\s*:\s*[*_`]*\s*(.+?)\s*$/gim;
 
 export interface ParsedDecision {
   id: string;

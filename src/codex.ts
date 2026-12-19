@@ -18,7 +18,7 @@ import {
 import { machineId, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { toolNotes } from "./extensions.ts";
-import { lastReply } from "./transcript.ts";
+import { lastReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordCompactSummary, recordShellChanges, recordStopped, recordSummaryText } from "./turnend.ts";
@@ -95,7 +95,7 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
       return undefined;
     case "Stop":
       if (!duplicate && !input.agent_id) {
-        recordReply(root, TOOL, session, input.last_assistant_message ?? lastReply(TOOL, input.transcript_path));
+        recordReply(root, TOOL, session, input.last_assistant_message ?? lastReply(TOOL, input.transcript_path), turnText(TOOL, input.transcript_path));
         if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
       }
       return stop(root, input.stop_hook_active);

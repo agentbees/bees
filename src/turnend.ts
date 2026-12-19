@@ -77,7 +77,7 @@ export function recordShellChanges(root: string, tool: string, session: string):
     const previous = readJson<Snapshot | null>(path, null);
     writeJsonAtomic(path, { seq: store.head().seq, files } satisfies Snapshot);
     if (!previous) return [];
-    const reported = new Set(store.records(previous.seq).flatMap((r) => (r.kind === "file_edit" ? (r.files ?? []).map((f) => f.path) : [])));
+    const reported = new Set(store.recordsSince(previous.seq).flatMap((r) => (r.kind === "file_edit" ? (r.files ?? []).map((f) => f.path) : [])));
     const changed = Object.keys(files).filter((p) => files[p] !== previous.files[p] && !reported.has(p));
     // Files committed or reverted since: they were dirty before and are clean now.
     const cleaned = Object.keys(previous.files).filter((p) => !(p in files) && !reported.has(p));
