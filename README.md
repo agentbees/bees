@@ -151,6 +151,7 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees ui [--port N] [--open]` | Local AgentBees dashboard: events from every tool, work items, briefs, conversations, knowledge, search |
 | `bees config [prompt-sharing on\|off]` | Show this repo's settings, or set whether prompt text syncs (your organization must allow it too: Organization page, Business and up) |
 | `bees doctor` | Check hooks, MCP registration, sync settings and change-log hash chain |
+| `bees doctor --live` | Also list which hook events each tool has really sent in this repo, and which it never has (read only) |
 | `bees hook <tool> <Event>` | Hook entry point (`claude`, `codex`, `gemini`, `agy`, `kiro`, `cursor`) |
 | `bees mcp [--plugin]` | Local MCP server: `bees_get_handoff`, `bees_save_handoff`, `bees_status`, `bees_remember`, `bees_get_knowledge`, `bees_search`, `bees_get_transcript` (`--plugin`: only in repos set up with `bees init`) |
 
@@ -398,9 +399,9 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.
-- Two sessions appending at the same instant are not serialised yet.
+- Writes to the log take a short lock, so hooks that fire at the same moment don't clash; if the lock is held for more than 3 seconds the write goes ahead without it.
 - Codex support is verified live (codex-cli 0.151): session start with the handoff, prompts, file edits, task list, replies and decisions all arrive. Compaction events (PreCompact, PostCompact) have not been seen live yet.
-- Two Codex terminals open on the same repo and machine: the second closes the first in the log.
+- Codex, Kiro and Antigravity send no hook when a session ends, so bees closes a session when the next one starts. It checks first whether the older session's tool process is still running (two terminals on one repo), and leaves it open if so. On Windows, or where the process can't be found, the older session is closed as before.
 - Gemini CLI support is built from its published hook reference and not run live: Google moved personal accounts to Antigravity CLI, and Gemini CLI's Google sign-in now refuses them, so a live test needs a Standard or Enterprise license, an API key or Vertex AI. The extension's `hooks/hooks.json` shape is unconfirmed. Individual developers should use Antigravity CLI, which is verified.
 - Antigravity CLI is verified in a live agy 1.6.1 session, with the hooks in the repo's own `.agents/hooks.json`; the user-level `~/.gemini/config/hooks.json` that `bees init --agy` writes uses the same entry but has not been run live.
 - Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI on the v3 engine is verified live too (kiro-cli 2.35, `kiro-cli --v3`): session start, prompts, file edits, commands, the reply and decisions arrive; the reply is read from Kiro's own session file, since its Stop hook doesn't carry it. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.

@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { repoRoot } from "./aidlc.ts";
-import { openStore, rebuildBrief } from "./handoff.ts";
+import { startSession } from "./sessions.ts";
 import {
-  base,
   fileRef,
   preCompact,
   recordPrompt,
@@ -15,7 +14,7 @@ import {
   stop,
   type ToolEvent,
 } from "./hooks.ts";
-import { machineId, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
+import { readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { toolNotes } from "./extensions.ts";
 import { lastReply, turnText } from "./transcript.ts";
@@ -67,7 +66,7 @@ export function handleCodexHook(event: string, input: CodexHookInput, raw: strin
   switch (event) {
     case "SessionStart": {
       if (!duplicate) {
-        closePreviousSession(root, session);
+        startSession(root, TOOL, session, "Codex");
         baselineFiles(root, session);
       }
       return sessionStartOutput(sessionStart(root, TOOL, session, input.source, { record: !duplicate }));
@@ -161,15 +160,6 @@ export function patchTargets(patch: string): Array<{ kind: "Add" | "Update" | "D
  * lock still names an earlier Codex session from this machine, that session has ended:
  * log its end, release its lock, and make sure a brief exists.
  */
-function closePreviousSession(root: string, session: string): void {
-  const { store, state } = openStore(root);
-  const lock = store.lock();
-  if (!lock || lock.tool !== TOOL || lock.session === session || lock.machine !== machineId()) return;
-  store.append(base(TOOL, lock.session, "session_end", "Codex session ended (seen when the next one started)", state.stageSlug));
-  store.releaseLock(lock.session);
-  if (!store.brief()) rebuildBrief(store, state, { tool: TOOL, session: lock.session });
-}
-
 /** True when this exact delivery was handled in the last few minutes. Fails open. */
 function seenBefore(root: string, key: string): boolean {
   const path = join(root, ".bees", "codex-dedupe.json");
