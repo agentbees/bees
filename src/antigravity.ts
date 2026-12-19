@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoRoot } from "./aidlc.ts";
-import { openStore, rebuildBrief } from "./handoff.ts";
-import { base, editNote, fileRef, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
-import { ensureDir, machineId, sha, truncate } from "./util.ts";
+import { startSession } from "./sessions.ts";
+import { editNote, fileRef, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
+import { ensureDir, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
 import { lastReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
@@ -50,7 +50,7 @@ export function handleAgyHook(event: string, input: AgyHookInput): string | unde
   notePrompt(root, session, input.lastUserInput);
   switch (event) {
     case "SessionStart": {
-      closePreviousSession(root, session);
+      startSession(root, TOOL, session, "Antigravity");
       baselineFiles(root, session);
       const text = sessionStart(root, TOOL, session, "startup", { record: true });
       return JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
@@ -100,15 +100,6 @@ export function agyToolEvent(root: string, input: AgyHookInput): ToolEvent | nul
 }
 
 /** agy sends no session end: a new agy conversation on this machine closes the previous one. */
-function closePreviousSession(root: string, session: string): void {
-  const { store, state } = openStore(root);
-  const lock = store.lock();
-  if (!lock || lock.tool !== TOOL || lock.session === session || lock.machine !== machineId()) return;
-  store.append(base(TOOL, lock.session, "session_end", "Antigravity session ended (seen when the next one started)", state.stageSlug));
-  store.releaseLock(lock.session);
-  if (!store.brief()) rebuildBrief(store, state, { tool: TOOL, session: lock.session });
-}
-
 /** agy sends the latest user input with every event: record it once per new input. */
 function notePrompt(root: string, session: string, input: string | undefined): void {
   const words = (input ?? "").trim();

@@ -14,7 +14,7 @@ import { type CursorHookInput, cursorEventFor, handleCursorHook, isCursorPayload
 import { type GeminiHookInput, handleGeminiHook } from "./gemini.ts";
 import { handleKiroHook, type KiroHookInput } from "./kiro.ts";
 import { buildContext, handoff, loadConfig, openStore, rebuildBrief, statusText } from "./handoff.ts";
-import { beesLaunch, cursorHasBeesHooks, doctor, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
+import { beesLaunch, cursorHasBeesHooks, doctor, doctorLive, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
 import { serve, transcriptText } from "./mcp.ts";
 import { asCategory, knowledgeText, remember, rememberFromBrief } from "./knowledge.ts";
 import { formatHits, search } from "./search.ts";
@@ -94,7 +94,8 @@ Usage:
   bees ui [--port N] [--open]           Local dashboard: events from every tool, briefs, conversations,
                                         knowledge, search (127.0.0.1 only, read-only)
   bees config [prompt-sharing on|off]   Show this repo's settings, or set whether prompt text is shared (Pro sync)
-  bees doctor                           Check hooks, MCP registration and change-log integrity
+  bees doctor [--live]                  Check hooks, MCP registration and change-log integrity; --live also
+                                        lists which hook events each tool has really sent in this repo
   bees hook claude|codex|gemini|agy|kiro|cursor <Event>
                                         Hook entry point (reads the event on stdin); --user / --plugin:
                                         only where AgentBees is on, and not where closer hooks exist
@@ -565,7 +566,7 @@ export async function main(argv: string[]): Promise<number> {
     case "doctor": {
       const root = repoRoot();
       const result = doctor(root);
-      const more = doctorLines(root);
+      const more = [...doctorLines(root), ...(args.includes("--live") ? doctorLive(root) : [])];
       const license = commerciallyLicensed() ? [] : [`info ${COMMERCIAL_NOTICE}`];
       process.stdout.write(`${[...result.lines, ...more, ...license].join("\n")}\n`);
       return result.ok && !more.some((l) => l.startsWith("FAIL")) ? 0 : 1;

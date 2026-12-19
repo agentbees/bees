@@ -2,9 +2,10 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { repoRoot } from "./aidlc.ts";
+import { startSession } from "./sessions.ts";
 import { loadConfig, openStore, rebuildBrief } from "./handoff.ts";
-import { base, editNote, fileRef, holdNote, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, takeNotes, type ToolEvent } from "./hooks.ts";
-import { ensureDir, machineId, sha, truncate } from "./util.ts";
+import { editNote, fileRef, holdNote, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, takeNotes, type ToolEvent } from "./hooks.ts";
+import { ensureDir, sha, truncate } from "./util.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordShellChanges, recordSummaryText } from "./turnend.ts";
@@ -120,7 +121,7 @@ function withNotes(root: string, session: string, text: string | undefined): str
 }
 
 function start(root: string, session: string, source: string): string {
-  closePreviousSession(root, session);
+  startSession(root, TOOL, session, "Kiro");
   baselineFiles(root, session);
   return sessionStart(root, TOOL, session, source, { record: true });
 }
@@ -179,15 +180,6 @@ export function pathFromProse(text: string): string {
     text.match(/Appended the text to the (.+?) file\./) ||
     text.match(/Replaced text in (\S+)/);
   return match?.[1]?.trim().replace(/[.,;:]$/, "") ?? "";
-}
-
-function closePreviousSession(root: string, session: string): void {
-  const { store, state } = openStore(root);
-  const lock = store.lock();
-  if (!lock || lock.tool !== TOOL || lock.session === session || lock.machine !== machineId()) return;
-  store.append(base(TOOL, lock.session, "session_end", "Kiro session ended (seen when the next one started)", state.stageSlug));
-  store.releaseLock(lock.session);
-  if (!store.brief()) rebuildBrief(store, state, { tool: TOOL, session: lock.session });
 }
 
 function markerPath(root: string, session: string): string {

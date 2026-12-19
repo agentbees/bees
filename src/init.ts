@@ -7,6 +7,7 @@ import { KIRO_POST_TOOL_MATCHER } from "./kiro.ts";
 import { DEFAULT_CONFIG } from "./handoff.ts";
 import { Store } from "./store.ts";
 import { ensureDir, readJson, writeJsonAtomic } from "./util.ts";
+import { readHooksSeen } from "./live.ts";
 
 export interface Launch {
   command: string;
@@ -172,6 +173,7 @@ const GITIGNORE_BLOCK = [
   ".bees/sync-spawned",
   ".bees/activity.json",
   ".bees/hooks-seen.json",
+  ".bees/open-sessions.json",
   ".bees/overlap-warned.json",
   ".bees/plugin.json",
   ".bees/handoffs/*/spec-tasks.json",
@@ -809,4 +811,50 @@ export function doctor(root: string): { ok: boolean; lines: string[] } {
     }
   }
   return { ok, lines };
+}
+
+/** Events that fire only in some sessions (compaction, failures), so never having seen one is not a problem. */
+const OCCASIONAL_EVENTS = new Set(["PreCompact", "PostCompact", "PreCompress", "preCompact", "StopFailure", "postToolUseFailure"]);
+
+const fileHas = (path: string, text: string) => existsSync(path) && readFileSync(path, "utf8").includes(text);
+
+/**
+ * `bees doctor --live`: which hook events each tool has really sent in this repo (from .bees/hooks-seen.json), and
+ * which it never has. It only reads; it changes no settings. Every line is "ok" or "info": a tool not used here yet,
+ * or an event that only fires sometimes, is not a failure.
+ */
+export function doctorLive(root: string): string[] {
+  const seen = readHooksSeen(root);
+  const tools: { key: string; name: string; events: readonly string[]; installed: boolean }[] = [
+    {
+      key: "claude",
+      name: "Claude Code",
+      events: CLAUDE_EVENTS,
+      installed: claudeHooksInstalled(root).length > 0 || userHasBeesHooks() || existsSync(pluginMarkerPath(root)),
+    },
+    { key: "codex", name: "Codex", events: CODEX_EVENTS, installed: codexHooksInstalled().length > 0 },
+    { key: "gemini", name: "Gemini CLI", events: GEMINI_EVENTS, installed: geminiHooksInstalled().length > 0 || fileHas(join(root, ".gemini", "settings.json"), " hook gemini ") },
+    { key: "cursor", name: "Cursor", events: CURSOR_EVENTS, installed: cursorHasBeesHooks(root) },
+    { key: "kiro", name: "Kiro", events: KIRO_TRIGGERS, installed: kiroHooksInstalled(root).length > 0 },
+    { key: "agy", name: "Antigravity CLI", events: AGY_EVENTS, installed: agyHooksInstalled().length > 0 || fileHas(join(root, ".agents", "hooks.json"), " hook agy ") },
+  ];
+  const lines = ["info Hook events this repo has received, per tool (from .bees/hooks-seen.json; read only):"];
+  const when = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
+  for (const tool of tools) {
+    const got = seen[tool.key] ?? {};
+    const received = tool.events.filter((e) => got[e]);
+    if (received.length === 0) {
+      if (tool.installed) lines.push(`info ${tool.name}: hooks installed, but no events received in this repo yet (start a session in ${tool.name} here)`);
+      continue;
+    }
+    const last = received.map((e) => got[e]!).sort().at(-1)!;
+    lines.push(`ok   ${tool.name}: received ${received.join(", ")} (last ${when(last)})`);
+    const missing = tool.events.filter((e) => !got[e]);
+    const usual = missing.filter((e) => !OCCASIONAL_EVENTS.has(e));
+    const occasional = missing.filter((e) => OCCASIONAL_EVENTS.has(e));
+    if (usual.length) lines.push(`info ${tool.name}: never received ${usual.join(", ")} (finish a turn and end a session there; if still missing, check the hooks with bees doctor)`);
+    if (occasional.length) lines.push(`info ${tool.name}: not received yet ${occasional.join(", ")} (these only fire in some sessions, e.g. on compaction or a failed tool)`);
+  }
+  if (lines.length === 1) lines.push("info No hook events received in this repo yet, and no tool hooks found: run bees init");
+  return lines;
 }

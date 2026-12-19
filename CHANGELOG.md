@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **`bees doctor --live`** lists, per tool, which hook events bees has really received in this repo (with the last
+  time) and which it never has, so support seen working can be told apart from support built from a tool's docs.
+  Events that only fire sometimes (compaction, failed tools) are listed separately. It only reads: nothing changes.
+- **Two Codex terminals on one repo no longer close each other in the log.** Codex has no session-end hook, so a new
+  session closed the previous one even while it was still running. bees now notes each session's tool process and
+  closes an older session only once its process has exited, or when the same process starts a new conversation.
+  Kiro and Antigravity had the same gap and get the same fix. On Windows, or where the process can't be found, the
+  previous session is closed as before. The notes are kept in `.bees/open-sessions.json` (local, not committed).
+
 ## 0.1.11 (2026-12-19)
 
 - **Codex verified in a live session.** Session start (with the handoff), prompts, file edits, the task list,
