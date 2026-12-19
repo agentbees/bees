@@ -13,7 +13,8 @@ import { truncate } from "./util.ts";
  *     Gemini CLI ask_user, and the Kiro, Cursor and Antigravity equivalents).
  */
 
-const LINE = /^\s*[-*]?\s*\**(DECISION|RATIONALE|STATUS)\(([^)\s]{1,60})\)\**\s*:\s*(.+?)\s*$/gim;
+// Agents dress the label up: "- **DECISION(x):** …", "- `DECISION(x):` …" (Codex, seen live), "1. DECISION(x): …".
+const LINE = /^\s*(?:[-*]|\d+\.)?\s*[*_`]*(DECISION|RATIONALE|STATUS)\(([^)\s]{1,60})\)[*_`]*\s*:\s*[*_`]*\s*(.+?)\s*$/gim;
 
 export interface ParsedDecision {
   id: string;
@@ -44,17 +45,19 @@ export function recordDecisionsFrom(root: string, tool: string, session: string,
   const found = parseDecisions(reply);
   if (!found.length) return 0;
   const { store, state } = openStore(root);
-  const known = new Set(store.recordsSince(0).filter((r) => r.kind === "decision" && r.text).map((r) => r.text));
-  let n = 0;
-  for (const d of found) {
-    const text = mask(decisionText(d));
-    if (known.has(text)) continue;
-    const head = d.decision ?? `status ${d.status}`;
-    store.append({ ...base(tool, session, "decision", `Decision ${d.id}: ${head}${d.status && d.decision ? ` (${d.status})` : ""}`, state.stageSlug), text });
-    known.add(text);
-    n++;
-  }
-  return n;
+  return store.withWriteLock(() => {
+    const known = new Set(store.recordsSince(0).filter((r) => r.kind === "decision" && r.text).map((r) => r.text));
+    let n = 0;
+    for (const d of found) {
+      const text = mask(decisionText(d));
+      if (known.has(text)) continue;
+      const head = d.decision ?? `status ${d.status}`;
+      store.append({ ...base(tool, session, "decision", `Decision ${d.id}: ${head}${d.status && d.decision ? ` (${d.status})` : ""}`, state.stageSlug), text });
+      known.add(text);
+      n++;
+    }
+    return n;
+  });
 }
 
 // ---------- answers to the agent's questions ----------

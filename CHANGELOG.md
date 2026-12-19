@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- **Codex verified in a live session.** Session start (with the handoff), prompts, file edits, the task list,
+  replies and decisions all reach bees. Two bugs it found are fixed:
+  - A `DECISION(id)` line written with the label in backticks or bold (`` `DECISION(x):` ``, as Codex does) is now
+    recorded.
+  - When the agent saved its notes partway through a turn, files it had already edited were logged a second time as
+    "changed outside the edit tools". This affected every tool.
+- **Kiro CLI verified in a live session** (kiro-cli 2.35 on the v3 engine). Its Stop hook carries no reply, so the
+  agent's reply and decisions were lost; bees now reads them from Kiro's session file
+  (`~/.kiro/sessions/…/messages.jsonl`), which Kiro writes before the hook runs.
+- **Antigravity CLI verified in a live session** (agy 1.6.1). Session start, prompts, file edits and commands
+  arrived; two gaps are fixed:
+  - agy's task-list tool, `update_steps`, is now recorded as the plan.
+  - agy's transcript (`transcript_full.jsonl`) marks steps by type, not role, so its reply and decisions were missed;
+    bees now reads `USER_INPUT`, `PLANNER_RESPONSE` and tool-result steps.
+- **Cursor verified in a live session** (cursor-agent 2026.12.15). Three fixes:
+  - Cursor also runs Claude Code plugin hooks, so with the bees Claude Code plugin installed every Cursor event was
+    logged twice, once as Claude Code. Those hooks are now recorded as Cursor, and skipped when Cursor has its own bees
+    hooks.
+  - Cursor's to-do tool sends no hook; bees reads the turn's to-do calls from Cursor's transcript at the end of the
+    turn, including updates that carry only an id and a status.
+  - Cursor sends `stop` and `afterAgentResponse` at the same moment, which logged the reply and decisions twice.
+- Writes to the log now take a short lock, so hooks running at the same moment (two tools, or two events of one tool)
+  can't give two records the same number or both add the same reply or decision.
+- Gemini CLI support stays but is not verified live: its Google sign-in now refuses personal accounts, which Google
+  moved to Antigravity CLI. The README says so and points individual developers to Antigravity CLI.
+- Decisions stated in progress notes earlier in a turn are recorded too, not only those in the final reply.
+- For testing with real tools: `.bees/hooks-seen.json` keeps the last time each hook event arrived (local, not
+  committed), and `BEES_CAPTURE=<folder>` saves every hook payload, secrets masked. `scripts/live/` makes a test repo
+  and checks what arrived.
+
 ## 0.1.10 (2026-12-17)
 
 - **`bees init` sets up every coding tool you use.** It asks before looking for Claude Code, Codex, Gemini CLI,

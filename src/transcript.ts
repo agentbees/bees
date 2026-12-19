@@ -251,6 +251,18 @@ export function lastClaudeReply(path: string): string | undefined {
 export function lastReply(tool: string, path: string | null | undefined): string | undefined {
   if (!path) return undefined;
   if (tool === "claude-code") return lastClaudeReply(path);
+  return turnReplies(tool, path, true);
+}
+
+/**
+ * Everything the agent wrote in the current turn (since the person's last message), progress notes between tool
+ * calls included. Agents often state a DECISION(id) line in a note partway through, not in the final reply.
+ */
+export function turnText(tool: string, path: string | null | undefined): string | undefined {
+  return path ? turnReplies(tool, path, false) : undefined;
+}
+
+function turnReplies(tool: string, path: string, lastStepOnly: boolean): string | undefined {
   try {
     if (!existsSync(path)) return undefined;
     const size = statSync(path).size;
@@ -269,7 +281,7 @@ export function lastReply(tool: string, path: string | null | undefined): string
       const raw = raws[i]!;
       if (raw.role === "user") break;
       if (raw.role === "assistant" && raw.text.trim()) parts.unshift(raw.text.trim());
-      if (parts.length && raw.role === "tool") break; // text before the last tool call belongs to earlier steps
+      if (lastStepOnly && parts.length && raw.role === "tool") break; // text before the last tool call belongs to earlier steps
     }
     return parts.length ? parts.join("\n\n") : undefined;
   } catch {
@@ -339,20 +351,24 @@ export function fromCodex(item: Record<string, unknown>): Raw[] {
   return [];
 }
 
-const USER_ROLES = new Set(["user", "human", "person"]);
-const AGENT_ROLES = new Set(["assistant", "model", "gemini", "agent", "ai", "bot"]);
+// Antigravity CLI's transcript steps carry a type instead of a role (seen live in agy 1.6):
+// USER_INPUT (the prompt), PLANNER_RESPONSE (the agent's text and tool_calls), GENERIC (a tool result).
+const USER_ROLES = new Set(["user", "human", "person", "user_input"]);
+const AGENT_ROLES = new Set(["assistant", "model", "gemini", "agent", "ai", "bot", "planner_response"]);
+const TOOL_RESULT_ROLES = new Set(["generic", "tool", "tool_result", "function"]);
 
 /** Any other tool (Antigravity, Cursor, Gemini lines): find a role and some text, tolerating unknown shapes. */
 export function fromGeneric(item: Record<string, unknown>): Raw[] {
   const nested = (item.message ?? item.payload ?? item.data) as Record<string, unknown> | undefined;
   const record = nested && typeof nested === "object" && !Array.isArray(nested) && (nested.role || nested.content || nested.text) ? nested : item;
   const role = str(record.role ?? record.type ?? record.author ?? record.sender ?? item.type ?? item.role).toLowerCase();
-  const ts = str(item.timestamp ?? item.ts ?? item.time ?? record.timestamp) || undefined;
+  const ts = str(item.timestamp ?? item.ts ?? item.time ?? item.created_at ?? record.timestamp) || undefined;
   const text = textOf(record.content ?? record.text ?? record.message ?? record.parts);
   const out: Raw[] = [];
   if (text) {
     if (USER_ROLES.has(role)) out.push({ ts, role: "user", text });
     else if (AGENT_ROLES.has(role)) out.push({ ts, role: "assistant", text });
+    else if (TOOL_RESULT_ROLES.has(role)) out.push({ ts, role: "tool", text: `← ${truncateTool(text)}` });
   }
   const calls = (record.toolCalls ?? record.tool_calls) as Array<Record<string, unknown>> | undefined;
   if (Array.isArray(calls)) {
@@ -362,6 +378,10 @@ export function fromGeneric(item: Record<string, unknown>): Raw[] {
     }
   }
   return out;
+}
+
+function truncateTool(text: string): string {
+  return text.length > MAX_TOOL ? `${text.slice(0, MAX_TOOL)}…` : text;
 }
 
 function textOf(value: unknown): string {

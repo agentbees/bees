@@ -17,7 +17,7 @@ import {
 } from "./hooks.ts";
 import { ensureDir, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
-import { lastReply } from "./transcript.ts";
+import { lastReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordShellChanges } from "./turnend.ts";
@@ -96,7 +96,7 @@ export function handleGeminiHook(event: string, input: GeminiHookInput): string 
       markReinject(root, session);
       return undefined;
     case "AfterAgent":
-      recordReply(root, TOOL, session, input.prompt_response ?? lastReply(TOOL, input.transcript_path));
+      recordReply(root, TOOL, session, input.prompt_response ?? lastReply(TOOL, input.transcript_path), turnText(TOOL, input.transcript_path));
       if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
       return stop(root, input.stop_hook_active, "deny");
     case "SessionEnd":

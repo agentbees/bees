@@ -5,7 +5,7 @@ import { openStore, rebuildBrief } from "./handoff.ts";
 import { base, editNote, fileRef, recordPrompt, recordReply, recordToolEvent, relPath, sessionStart, stop, type ToolEvent } from "./hooks.ts";
 import { ensureDir, machineId, sha, truncate } from "./util.ts";
 import { beesOn } from "./global.ts";
-import { lastReply } from "./transcript.ts";
+import { lastReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordShellChanges, recordStopped } from "./turnend.ts";
@@ -66,7 +66,7 @@ export function handleAgyHook(event: string, input: AgyHookInput): string | unde
     }
     case "Stop":
       if (!input.continuationActive) {
-        recordReply(root, TOOL, session, lastReply(TOOL, input.transcriptPath));
+        recordReply(root, TOOL, session, lastReply(TOOL, input.transcriptPath), turnText(TOOL, input.transcriptPath));
         recordShellChanges(root, TOOL, session);
         if (input.terminationReason === "ERROR" || input.terminationReason === "MAX_TOKEN_BUDGET_EXCEEDED") recordStopped(root, TOOL, session, input.terminationReason, input.error);
       }

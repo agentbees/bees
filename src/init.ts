@@ -171,6 +171,7 @@ const GITIGNORE_BLOCK = [
   ".bees/handoffs/*/sync.json",
   ".bees/sync-spawned",
   ".bees/activity.json",
+  ".bees/hooks-seen.json",
   ".bees/overlap-warned.json",
   ".bees/plugin.json",
   ".bees/handoffs/*/spec-tasks.json",
@@ -489,6 +490,13 @@ export function installCursor(launch = beesLaunch()): string[] {
     `installed Cursor hooks in ${hooksPath} and the bees MCP server in ${mcpPath}; they do nothing in repos without AgentBees`,
     "restart Cursor (or the agent CLI) so it reads the new hooks",
   ];
+}
+
+/** True when Cursor has its own AgentBees hooks for this repo: in the project's .cursor/hooks.json or the user's. */
+export function cursorHasBeesHooks(root: string): boolean {
+  const project = join(root, ".cursor", "hooks.json");
+  if (existsSync(project) && readFileSync(project, "utf8").includes(" hook cursor ")) return true;
+  return cursorHooksInstalled().length > 0;
 }
 
 export function cursorHooksInstalled(): string[] {

@@ -14,7 +14,7 @@ import {
 } from "./hooks.ts";
 import { truncate } from "./util.ts";
 import { toolNotes } from "./extensions.ts";
-import { lastClaudeReply } from "./transcript.ts";
+import { lastClaudeReply, turnText } from "./transcript.ts";
 import { recordPlanTool } from "./plan.ts";
 import { recordQuestionTool } from "./decisions.ts";
 import { baselineFiles, recordCompactSummary, recordShellChanges, recordStopped, recordSummaryText } from "./turnend.ts";
@@ -87,7 +87,7 @@ export function handleClaudeHook(event: string, input: ClaudeHookInput): HookOut
       preCompact(root, TOOL, session, input.trigger);
       return undefined;
     case "Stop":
-      recordReply(root, TOOL, session, input.last_assistant_message ?? (input.transcript_path ? lastClaudeReply(input.transcript_path) : undefined));
+      recordReply(root, TOOL, session, input.last_assistant_message ?? (input.transcript_path ? lastClaudeReply(input.transcript_path) : undefined), turnText(TOOL, input.transcript_path));
       if (!input.stop_hook_active) recordShellChanges(root, TOOL, session);
       return stop(root, input.stop_hook_active);
     case "PostCompact":

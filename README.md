@@ -365,6 +365,9 @@ closes the previous one (logs its end, releases its lock, rebuilds a brief if no
 
 ## How it behaves in Gemini CLI
 
+For teams that still run Gemini CLI on a Standard or Enterprise license, an API key or Vertex AI; personal
+accounts now use [Antigravity CLI](#how-it-behaves-in-antigravity-cli).
+
 Same core, mapped to Gemini's events: `SessionStart` injects the handoff, `AfterTool` logs
 `write_file` / `replace` edits, `run_shell_command`, todo steps and questions, `AfterAgent` asks for a
 brief with `decision: deny`, and `SessionEnd` closes the session. Gemini has no compact session
@@ -396,15 +399,15 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.
 - Two sessions appending at the same instant are not serialised yet.
-- Codex support is tested against payload shapes documented by AI-DLC's Codex harness, not yet in a live Codex session.
+- Codex support is verified live (codex-cli 0.151): session start with the handoff, prompts, file edits, task list, replies and decisions all arrive. Compaction events (PreCompact, PostCompact) have not been seen live yet.
 - Two Codex terminals open on the same repo and machine: the second closes the first in the log.
-- Gemini CLI support is built from its published hook reference, not yet run in a live Gemini CLI; the extension's `hooks/hooks.json` shape is unconfirmed.
-- Antigravity CLI support is built from https://antigravity.google/docs/hooks/, not yet run in a live agy; the docs show two shapes for `SessionStart` / `Stop` handlers and the package follows the example.
-- Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI v3 is not yet run live. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
-- Cursor support follows payloads AI-DLC measured on cursor-agent; not yet run in a live Cursor, and user-level `~/.cursor/hooks.json` is assumed to load alongside the project file.
+- Gemini CLI support is built from its published hook reference and not run live: Google moved personal accounts to Antigravity CLI, and Gemini CLI's Google sign-in now refuses them, so a live test needs a Standard or Enterprise license, an API key or Vertex AI. The extension's `hooks/hooks.json` shape is unconfirmed. Individual developers should use Antigravity CLI, which is verified.
+- Antigravity CLI is verified in a live agy 1.6.1 session, with the hooks in the repo's own `.agents/hooks.json`; the user-level `~/.gemini/config/hooks.json` that `bees init --agy` writes uses the same entry but has not been run live.
+- Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI on the v3 engine is verified live too (kiro-cli 2.35, `kiro-cli --v3`): session start, prompts, file edits, commands, the reply and decisions arrive; the reply is read from Kiro's own session file, since its Stop hook doesn't carry it. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
+- Cursor is verified in a live cursor-agent 2026.12.15 session, with the hooks in the repo's own `.cursor/hooks.json`: session start, prompts, file edits, commands, the to-do list (read from Cursor's transcript, since its to-do tool sends no hook), the reply and decisions. The user-level `~/.cursor/hooks.json` that `bees init --cursor` writes has not been run live. Cursor also runs Claude Code plugin hooks (Third-Party Imports); bees records those as Cursor, and only when Cursor has no bees hooks of its own.
 - `.mcp.json` and `settings.local.json` hold this machine's absolute path to `bees`; use the plugin to share a setup.
 - Archived conversations stay on the machine they were recorded on; cloud sync (Pro) does not carry them yet. The project knowledge travels through git.
-- Antigravity and Cursor transcript files are read by a format-tolerant parser (their entry shapes are not documented); Kiro conversations hold prompts and final replies, not tool calls.
+- Cursor transcript files are read by a format-tolerant parser (its entry shapes are not documented); Kiro conversations hold prompts and final replies, not tool calls.
 
 ## Uninstall
 
