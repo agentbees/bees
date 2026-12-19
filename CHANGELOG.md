@@ -16,6 +16,8 @@
   - agy's task-list tool, `update_steps`, is now recorded as the plan.
   - agy's transcript (`transcript_full.jsonl`) marks steps by type, not role, so its reply and decisions were missed;
     bees now reads `USER_INPUT`, `PLANNER_RESPONSE` and tool-result steps.
+- Gemini CLI support stays but is not verified live: its Google sign-in now refuses personal accounts, which Google
+  moved to Antigravity CLI. The README says so and points individual developers to Antigravity CLI.
 - Decisions stated in progress notes earlier in a turn are recorded too, not only those in the final reply.
 - For testing with real tools: `.bees/hooks-seen.json` keeps the last time each hook event arrived (local, not
   committed), and `BEES_CAPTURE=<folder>` saves every hook payload, secrets masked. `scripts/live/` makes a test repo
