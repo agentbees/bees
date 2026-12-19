@@ -16,4 +16,4 @@ once with `codex login`).
 `check.ts` exits 1 when a required piece is missing: a hook event that should fire every session, or a session
 start, prompt, file edit, task list, reply or decision in the change log.
 
-Results so far: Claude Code and Kiro IDE (earlier), Codex 0.151 (all required events and records).
+Results so far: Claude Code and Kiro IDE (earlier), Codex 0.151, Kiro CLI 2.35 on v3 (all required events and records; Kiro's agent wrote its task list as text rather than with its todo tool, so no plan was recorded that run).

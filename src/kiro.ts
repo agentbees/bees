@@ -1,4 +1,5 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { repoRoot } from "./aidlc.ts";
 import { loadConfig, openStore, rebuildBrief } from "./handoff.ts";
@@ -93,7 +94,9 @@ export function handleKiroHook(event: string, input: KiroHookInput): string | un
       return undefined;
     }
     case "Stop": {
-      recordReply(root, TOOL, session, input.last_assistant_message);
+      // Kiro IDE sends the reply; Kiro CLI v3 doesn't, but has already saved it in its session file.
+      const cli = input.last_assistant_message ? undefined : kiroCliTurn(input.session_id);
+      recordReply(root, TOOL, session, input.last_assistant_message ?? cli?.reply, cli?.turn);
       recordShellChanges(root, TOOL, session);
       // Kiro IDE ignores Stop output; keep a brief on disk so nothing is lost if the chat is closed.
       const { store, state } = openStore(root);
@@ -199,5 +202,49 @@ function claimSession(root: string, session: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Kiro CLI v3 keeps each conversation in ~/.kiro/sessions/<workspace>/<session id>/messages.jsonl, one
+ * {payload: {type, content, operationType}} per line (seen live in kiro-cli 2.35 on the v3 engine). The agent's
+ * words are type "assistant" with operationType "Say" (its thinking is "Reasoning"); the person's are type "user".
+ * The final reply is written before the Stop hook runs. Returns the last reply and everything said this turn.
+ */
+export function kiroCliTurn(sessionId: string | undefined, home = process.env.BEES_KIRO_HOME || join(homedir(), ".kiro")): { reply?: string; turn?: string } | undefined {
+  if (!sessionId || !/^[\w-]{1,128}$/.test(sessionId)) return undefined;
+  try {
+    const sessions = join(home, "sessions");
+    if (!existsSync(sessions)) return undefined;
+    const dir = readdirSync(sessions).map((w) => join(sessions, w, sessionId, "messages.jsonl")).find((f) => existsSync(f));
+    if (!dir) return undefined;
+    const said: string[] = [];
+    let afterTool = false;
+    let reply: string[] = [];
+    for (const line of readFileSync(dir, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      let payload: Record<string, unknown> | undefined;
+      try {
+        payload = (JSON.parse(line) as { payload?: Record<string, unknown> }).payload;
+      } catch {
+        continue;
+      }
+      if (!payload) continue;
+      if (payload.type === "user") {
+        said.length = 0;
+        reply = [];
+        afterTool = false;
+      } else if (payload.type === "tool_call") {
+        afterTool = true;
+      } else if (payload.type === "assistant" && payload.operationType === "Say" && typeof payload.content === "string" && payload.content.trim()) {
+        said.push(payload.content.trim());
+        if (afterTool) reply = [];
+        afterTool = false;
+        reply.push(payload.content.trim());
+      }
+    }
+    return said.length ? { reply: reply.join("\n\n"), turn: said.join("\n\n") } : undefined;
+  } catch {
+    return undefined;
   }
 }

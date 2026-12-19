@@ -400,7 +400,7 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 - Two Codex terminals open on the same repo and machine: the second closes the first in the log.
 - Gemini CLI support is built from its published hook reference, not yet run in a live Gemini CLI; the extension's `hooks/hooks.json` shape is unconfirmed.
 - Antigravity CLI support is built from https://antigravity.google/docs/hooks/, not yet run in a live agy; the docs show two shapes for `SessionStart` / `Stop` handlers and the package follows the example.
-- Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI v3 is not yet run live. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
+- Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI on the v3 engine is verified live too (kiro-cli 2.35, `kiro-cli --v3`): session start, prompts, file edits, commands, the reply and decisions arrive; the reply is read from Kiro's own session file, since its Stop hook doesn't carry it. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
 - Cursor support follows payloads AI-DLC measured on cursor-agent; not yet run in a live Cursor, and user-level `~/.cursor/hooks.json` is assumed to load alongside the project file.
 - `.mcp.json` and `settings.local.json` hold this machine's absolute path to `bees`; use the plugin to share a setup.
 - Archived conversations stay on the machine they were recorded on; cloud sync (Pro) does not carry them yet. The project knowledge travels through git.

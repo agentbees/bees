@@ -1,9 +1,11 @@
 // Bugs found by running the coding tools for real (scripts/live), kept as tests so they stay fixed.
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CodexHookInput, handleCodexHook } from "../src/codex.ts";
+import { handleKiroHook, kiroCliTurn } from "../src/kiro.ts";
 import { parseDecisions } from "../src/decisions.ts";
 import { DEFAULT_CONFIG } from "../src/handoff.ts";
 import { Store } from "../src/store.ts";
@@ -66,3 +68,47 @@ describe("found in live Codex runs", () => {
   });
 });
 
+describe("found in live Kiro CLI runs", () => {
+  /** A Kiro home with one v3 session file, in the shape kiro-cli 2.35 writes. */
+  function kiroHome(session: string): string {
+    const home = mkdtempSync(join(tmpdir(), "kiro-home-"));
+    const dir = join(home, "sessions", "5f511090a8fcc70e", session);
+    mkdirSync(dir, { recursive: true });
+    const line = (payload: Record<string, unknown>) => JSON.stringify({ id: Math.random().toString(36), payload });
+    writeFileSync(
+      join(dir, "messages.jsonl"),
+      [
+        line({ type: "user", content: "first request" }),
+        line({ type: "assistant", operationType: "Say", content: "old answer" }),
+        line({ type: "user", content: "add subtract" }),
+        line({ type: "assistant", operationType: "Reasoning", content: "..." }),
+        line({ type: "assistant", operationType: "Say", content: "DECISION(test-runner): node:test" }),
+        line({ type: "tool_call", toolName: "fs_write" }),
+        line({ type: "assistant", operationType: "Say", content: "I added subtract." }),
+        line({ type: "turn_end", stopReason: "end_turn" }),
+      ].join("\n"),
+    );
+    return home;
+  }
+
+  test("the reply and this turn's words are read from the session file", () => {
+    const home = kiroHome("sess_abc");
+    expect(kiroCliTurn("sess_abc", home)).toEqual({ reply: "I added subtract.", turn: "DECISION(test-runner): node:test\n\nI added subtract." });
+    expect(kiroCliTurn("../etc", home)).toBeUndefined();
+    expect(kiroCliTurn("sess_missing", home)).toBeUndefined();
+  });
+
+  test("a Kiro CLI Stop without last_assistant_message records the reply and decision", () => {
+    const root = gitRepo();
+    process.env.BEES_KIRO_HOME = kiroHome("sess_k1");
+    try {
+      handleKiroHook("SessionStart", { session_id: "sess_k1", cwd: root });
+      handleKiroHook("Stop", { session_id: "sess_k1", cwd: root });
+    } finally {
+      delete process.env.BEES_KIRO_HOME;
+    }
+    const records = new Store(root, "default").recordsSince(0);
+    expect(records.filter((r) => r.kind === "reply").map((r) => r.text)).toEqual(["I added subtract."]);
+    expect(records.filter((r) => r.kind === "decision").map((r) => r.summary)).toEqual(["Decision test-runner: node:test"]);
+  });
+});
