@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.13 (2026-12-22)
 
 - **Saving the brief no longer stops Claude Code for a safety prompt.** When the `bees_save_handoff` tool isn't
   available, bees used to ask the agent to run `bees brief --save` with JSON in a heredoc. Claude Code's shell
