@@ -33,6 +33,13 @@ One line of `.bees/handoffs/<intent>/events.jsonl` each, in order. `prev` is the
 | `command`, `question`, `answer`, `approval`, `stage_move`, `audit` | Shell commands, sub-agents, AI-DLC stage moves, tasks done, "Stopped: …" when a turn ended on a usage limit or error | none |
 | `session_start`, `session_end` | A session in some tool began or ended | none |
 
+Two fields carry facts the Board and AgentBees Pro read without parsing text:
+
+- `stop: {reason}` on "Stopped: …" audit records: `usage_limit`, `billing`, `auth`, `server_error`, `out_of_tokens`
+  or `other`.
+- `progress: {spec, done, total}` on the workflow `plan` records bees writes for a Kiro spec (tasks done) or the
+  AI-DLC plan (stages done, skipped stages left out). Counts and the spec or intent name only.
+
 Secrets are masked before anything is written (`****`), and secret files (`.env`, keys, credentials) never appear in
 `files`. When syncing, `prompt`, `reply` and `summary` text stays on the machine unless both the organization and
 the repo share prompt text; with `bees encryption on` (AgentBees Pro) every text is encrypted before it leaves.

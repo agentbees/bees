@@ -117,6 +117,9 @@ describe("Kiro specs as handoff knowledge", () => {
     const plan = new Store(root, "spec-items-api").records().filter((r) => r.kind === "plan").at(-1)!;
     expect(plan.agent).toBe("workflow");
     expect(plan.summary).toMatch(/^Kiro spec items-api: \d+ of \d+ tasks · next: /);
+    // The same counts as structured progress, for the Board and Pro.
+    const [, done, total] = /: (\d+) of (\d+) tasks/.exec(plan.summary)!;
+    expect(plan.progress).toEqual({ spec: "items-api", done: Number(done), total: Number(total) });
     const { store, state } = openStore(root);
     expect(buildContext(store, state, { tool: "codex", session: "x", budget: 20_000 })).not.toContain("## Plan (");
   });

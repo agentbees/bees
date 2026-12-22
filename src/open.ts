@@ -87,17 +87,27 @@ export interface OpenResult {
   status?: number;
 }
 
+/**
+ * The first message for a tool opened with the handoff: a short "continue" when its hooks load the handoff by
+ * themselves, else the handoff itself followed by that line.
+ */
+export function openMessage(root: string, target: string): string {
+  if (hooksReady(root, target)) return SHORT_MESSAGE;
+  const { store, state } = openStore(root);
+  return `${buildContext(store, state, { tool: target, session: "open", budget: loadConfig(root).contextBudgetChars })}\n\n${SHORT_MESSAGE.replace(" loaded at the start of this session", " above")}`;
+}
+
+/** The binary to run for a tool's documented command, or null when it isn't on PATH. */
+export function toolBinary(target: string, cmd: string): string | null {
+  return findOnPath(cmd) ?? (target === "cursor" ? findOnPath("agent") : null);
+}
+
 /** Start the target tool here with the handoff loaded. Waits until the person closes it. */
 export function openInTool(root: string, target: string, opts: { print?: boolean } = {}): OpenResult {
-  const ready = hooksReady(root, target);
-  let message = SHORT_MESSAGE;
-  if (!ready) {
-    const { store, state } = openStore(root);
-    message = `${buildContext(store, state, { tool: target, session: "open", budget: loadConfig(root).contextBudgetChars })}\n\n${SHORT_MESSAGE.replace(" loaded at the start of this session", " above")}`;
-  }
+  const message = openMessage(root, target);
   const command = openCommand(target, message);
   if (!command) return { ok: false, message: `Unknown tool "${target}".` };
-  const binary = findOnPath(command.cmd) ?? (target === "cursor" ? findOnPath("agent") : null);
+  const binary = toolBinary(target, command.cmd);
   if (opts.print || !binary) {
     const shown = [command.cmd, ...command.args.map((a) => (a.length > 120 ? `"${a.slice(0, 117)}…"` : JSON.stringify(a)))].join(" ");
     return {

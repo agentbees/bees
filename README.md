@@ -133,11 +133,12 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees overlap [--staged] [--json]` | Files on this branch (or staged) that teammates are also changing on other branches (Pro and up) |
 | `bees overlap --git-hook` | Add a pre-commit hook that warns about those files; it never blocks a commit (Pro) |
 | `bees auto-enable on\|off\|status\|ignore` | Turn on every git repo automatically, or leave one out |
-| `bees status` | Work item, AI-DLC stage, changes since the brief, lock owner |
+| `bees status` | Work item, AI-DLC stage, changes since the brief, lock owner; after a usage-limit stop, which installed tool could continue |
 | `bees context [--full]` | Print what a new session would receive; `--full` lifts the size limit |
 | `bees handoff <tool> [--rebuild]` | Safe-point check, optional automatic brief, release the lock, next steps |
 | `bees handoff <tool> --dry-run` | Exactly what that tool would receive, and what was trimmed, left out or masked |
 | `bees handoff <tool> --open` | Start that tool here with the handoff loaded (its own documented command line) |
+| `bees resume [tool]` | Where the work stopped (for example a usage limit), then continue it in another installed tool: pick one, or name it |
 | `bees import --from <tool> [--latest\|--session <id>] [--dry-run]` | Bring in sessions from before AgentBees was set up, read-only (`claude-code`, `codex`, `gemini-cli`) |
 | `bees export` | The handoff as JSON, in the published format ([schema/handoff-v1.schema.json](schema/handoff-v1.schema.json), [docs/handoff-format.md](docs/handoff-format.md)) |
 | `bees stats [--json]` | How often work moved between tools and machines in this repo, read from the local log |
@@ -150,6 +151,7 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees knowledge` | Print the project knowledge |
 | `bees ui [--port N] [--open]` | Local AgentBees dashboard: events from every tool, work items, briefs, conversations, knowledge, search |
 | `bees config [prompt-sharing on\|off]` | Show this repo's settings, or set whether prompt text syncs (your organization must allow it too: Organization page, Business and up) |
+| `bees config switch-hint on\|off` | After a usage-limit stop, `bees status` suggests another installed tool (default on) |
 | `bees doctor` | Check hooks, MCP registration, sync settings and change-log hash chain |
 | `bees doctor --live` | Also list which hook events each tool has really sent in this repo, and which it never has (read only) |
 | `bees hook <tool> <Event>` | Hook entry point (`claude`, `codex`, `gemini`, `agy`, `kiro`, `cursor`) |

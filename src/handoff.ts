@@ -22,6 +22,8 @@ export interface Config {
   syncPromptText: boolean;
   /** Keep every session's full conversation in .bees/transcripts/ (local, git-ignored). */
   archiveTranscripts: boolean;
+  /** After a usage-limit stop, `bees status` suggests another installed tool (default on; `bees config switch-hint off`). */
+  switchHint?: boolean;
   /** Cross-machine identity of this repo (default: the git origin URL). */
   repoKey?: string;
   /** Set by the API when the repo is registered. */
