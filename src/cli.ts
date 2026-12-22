@@ -1,6 +1,7 @@
 import { importSessions, IMPORTABLE } from "./import.ts";
 import { exportHandoff } from "./format.ts";
 import { openInTool, previewHandoff } from "./open.ts";
+import { continueIn, installedTargets, lastStop, parseTarget, switchHint, type Target } from "./switch.ts";
 import { statsReport } from "./stats.ts";
 import { installDecisionSnippet } from "./decisions.ts";
 import { appendFileSync, existsSync } from "node:fs";
@@ -13,7 +14,7 @@ import { type CodexHookInput, handleCodexHook } from "./codex.ts";
 import { type CursorHookInput, cursorEventFor, handleCursorHook, isCursorPayload } from "./cursor.ts";
 import { type GeminiHookInput, handleGeminiHook } from "./gemini.ts";
 import { handleKiroHook, type KiroHookInput } from "./kiro.ts";
-import { buildContext, handoff, loadConfig, openStore, rebuildBrief, statusText } from "./handoff.ts";
+import { ago, buildContext, handoff, loadConfig, openStore, rebuildBrief, statusText, toolName } from "./handoff.ts";
 import { beesLaunch, cursorHasBeesHooks, doctor, doctorLive, initGlobal, initRepo, initWorkspace, launchFor, pluginMarkerPath, projectHasBeesHooks, userHasBeesHooks } from "./init.ts";
 import { serve, transcriptText } from "./mcp.ts";
 import { asCategory, knowledgeText, remember, rememberFromBrief } from "./knowledge.ts";
@@ -72,6 +73,7 @@ Usage:
   bees auto-enable on|off|status|ignore [<path>]
                                         Turn auto-enable on or off for every git repo, or leave one out
   bees status                           Show the work item, stage, changes since the brief, lock
+  bees resume [tool]                    Show where the work stopped and continue it in another installed tool
   bees context [--tool <tool>] [--full] Print the handoff a new session would receive (--full: no size limit)
   bees handoff <tool> [--rebuild] [--dry-run] [--open]
                                         Prepare to continue in another tool
@@ -94,6 +96,7 @@ Usage:
   bees ui [--port N] [--open]           Local dashboard: events from every tool, briefs, conversations,
                                         knowledge, search (127.0.0.1 only, read-only)
   bees config [prompt-sharing on|off]   Show this repo's settings, or set whether prompt text is shared (Pro sync)
+  bees config switch-hint on|off        After a usage-limit stop, suggest another installed tool (default on)
   bees doctor [--live]                  Check hooks, MCP registration and change-log integrity; --live also
                                         lists which hook events each tool has really sent in this repo
   bees hook claude|codex|gemini|agy|kiro|cursor <Event>
@@ -102,6 +105,27 @@ Usage:
   bees mcp [--tool <tool>] [--plugin]   Run the local MCP server on stdio; --plugin: tools act only in
                                         repos set up with bees init
 `;
+
+/** Ask which tool to open. Enter or closing the input (Ctrl+D, Ctrl+C) cancels. */
+async function askChoice(options: Target[]): Promise<Target | null> {
+  process.stdout.write(`Continue in:\n${options.map((t, i) => `  ${i + 1}. ${toolName(t)}`).join("\n")}\n`);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const closed = new Promise<null>((done) => rl.once("close", () => done(null)));
+    let question = `Open which? [1-${options.length}, Enter to cancel] `;
+    for (;;) {
+      const answer = await Promise.race([rl.question(question), closed]);
+      if (answer === null || answer.trim() === "") return null;
+      const n = Number(answer.trim());
+      if (Number.isInteger(n) && n >= 1 && n <= options.length) return options[n - 1]!;
+      const named = parseTarget(answer);
+      if (named && options.includes(named)) return named;
+      question = `Type a number from 1 to ${options.length}, or press Enter to cancel: `;
+    }
+  } finally {
+    rl.close();
+  }
+}
 
 /** Ask a yes/no question at the terminal. Enter means yes; closing the input (Ctrl+D, Ctrl+C) means no. */
 async function askYes(question: string): Promise<boolean> {
@@ -413,7 +437,55 @@ export async function main(argv: string[]): Promise<number> {
       if (where.workspace) process.stdout.write(`workspace: ${root} (shared by the repositories inside it)\n`);
       process.stdout.write(`${statusText(root)}\n`);
       for (const line of statusLines(root)) process.stdout.write(`${line}\n`);
+      const hint = switchHint(root);
+      if (hint) process.stdout.write(`${hint}\n`);
       return 0;
+    }
+
+    case "resume": {
+      const root = repoRoot();
+      if (!existsSync(join(root, ".bees", "config.json"))) {
+        process.stderr.write("AgentBees is not set up in this repo. Run: bees init\n");
+        return 1;
+      }
+      const installed = installedTargets();
+      const stop = lastStop(root);
+      const { store } = openStore(root);
+      const last = store.recordsSince(Math.max(0, store.head().seq - 1)).at(-1);
+      process.stdout.write(`Work item: ${store.intent}\n`);
+      if (stop) process.stdout.write(`Where it stopped: ${stop.summary.replace(/^Stopped: /, "")} (${ago(stop.ts)})\n`);
+      else if (last) process.stdout.write(`Last change: ${last.summary} (${toolName(last.tool)}, ${ago(last.ts)})\n`);
+      else process.stdout.write("Nothing logged yet.\n");
+      const options: Target[] = stop ? continueIn(stop.tool, installed) : installed;
+      const named = args.find((a) => !a.startsWith("--"));
+      let target: Target | null = null;
+      if (named) {
+        target = parseTarget(named);
+        if (!target) {
+          process.stderr.write(`Unknown tool "${named}". Use one of: ${installed.join(", ") || "claude-code, codex, cursor, antigravity, kiro, gemini-cli"}\n`);
+          return 1;
+        }
+        if (!installed.includes(target)) process.stderr.write(`${toolName(target)} doesn't look installed here; trying anyway.\n`);
+      } else {
+        if (!options.length) {
+          process.stdout.write("No other coding tool found on this machine.\n");
+          return 0;
+        }
+        if (!process.stdin.isTTY || !process.stdout.isTTY) {
+          process.stdout.write(`Continue with one of:\n${options.map((t) => `  bees resume ${t}`).join("\n")}\n`);
+          return 0;
+        }
+        target = await askChoice(options);
+        if (!target) return 0;
+      }
+      const prepared = handoff(root, target, { rebuild: false });
+      if (!prepared.ok) {
+        process.stderr.write(`${prepared.message}\n`);
+        return 2;
+      }
+      const opened = openInTool(root, target);
+      if (opened.message) (opened.ok ? process.stdout : process.stderr).write(`${opened.message}\n`);
+      return opened.ok ? 0 : (opened.status ?? 2);
     }
 
     case "context": {
@@ -588,12 +660,17 @@ export async function main(argv: string[]): Promise<number> {
         );
         return 0;
       }
-      if (setting === undefined) {
-        const config = loadConfig(root);
-        process.stdout.write(`prompt-sharing  ${config.syncPromptText ? "on" : "off"}\n${statusLines(root).map((l) => `${l}\n`).join("")}`);
+      if (setting === "switch-hint" && (value === "on" || value === "off")) {
+        writeJsonAtomic(join(root, ".bees", "config.json"), { ...readJson<Record<string, unknown>>(join(root, ".bees", "config.json"), {}), switchHint: value === "on" });
+        process.stdout.write(value === "on" ? "After a usage-limit stop, bees status suggests another installed tool.\n" : "bees status won't suggest another tool after a usage-limit stop.\n");
         return 0;
       }
-      process.stderr.write("Usage: bees config [prompt-sharing on|off]\n");
+      if (setting === undefined) {
+        const config = loadConfig(root);
+        process.stdout.write(`prompt-sharing  ${config.syncPromptText ? "on" : "off"}\nswitch-hint     ${config.switchHint === false ? "off" : "on"}\n${statusLines(root).map((l) => `${l}\n`).join("")}`);
+        return 0;
+      }
+      process.stderr.write("Usage: bees config [prompt-sharing on|off | switch-hint on|off]\n");
       return 1;
     }
 
