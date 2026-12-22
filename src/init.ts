@@ -173,6 +173,7 @@ const GITIGNORE_BLOCK = [
   ".bees/sync-spawned",
   ".bees/activity.json",
   ".bees/hooks-seen.json",
+  ".bees/brief-draft.json",
   ".bees/open-sessions.json",
   ".bees/overlap-warned.json",
   ".bees/plugin.json",

@@ -151,10 +151,11 @@ export function buildContext(
     "",
     "Use this handoff to continue where the previous session stopped. If AI-DLC is set up, run /aidlc to resume",
     "the same stage. Do not redo approved work without asking. When you reach a checkpoint or before you stop,",
-    "save an updated brief with the bees_save_handoff tool (if that tool is missing, run `bees brief --save` with",
-    'JSON on stdin: {"where","decisions","rejected","questions","next"}). Keep lasting facts (decisions, conventions,',
-    "gotchas) with the bees_remember tool. Nothing from earlier sessions is lost: bees_search finds any detail in the",
-    "project knowledge, every archived conversation and the change log; bees_get_transcript reads a conversation.",
+    "save an updated brief with the bees_save_handoff tool (if that tool is missing, write it as JSON to",
+    '.bees/brief-draft.json with your file tool: {"where","decisions","rejected","questions","next"}; bees saves it).',
+    "Keep lasting facts (decisions, conventions, gotchas) with the bees_remember tool. Nothing from earlier sessions",
+    "is lost: bees_search finds any detail in the project knowledge, every archived conversation and the change log;",
+    "bees_get_transcript reads a conversation.",
   ].join("\n");
 
   const briefText = brief?.body ? `\n${brief.body}\n` : "";

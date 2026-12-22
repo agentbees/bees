@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Saving the brief no longer stops Claude Code for a safety prompt.** When the `bees_save_handoff` tool isn't
+  available, bees used to ask the agent to run `bees brief --save` with JSON in a heredoc. Claude Code's shell
+  safety check flags that ("brace with quote character") and stops the turn for a person to answer; without one
+  (`claude -p`, scripts) the save just failed. Now the agent writes the same JSON to `.bees/brief-draft.json` with
+  its ordinary file tool, and bees saves it as the agent's brief at the next hook and deletes the file. Writing it
+  isn't logged as a project change, and the file is git-ignored. `bees brief --save` still works for people and
+  scripts.
+
 ## 0.1.12 (2026-12-22)
 
 - **`bees doctor --live`** lists, per tool, which hook events bees has really received in this repo (with the last
