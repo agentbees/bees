@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.12 (2026-12-22)
 
 - **`bees doctor --live`** lists, per tool, which hook events bees has really received in this repo (with the last
   time) and which it never has, so support seen working can be told apart from support built from a tool's docs.

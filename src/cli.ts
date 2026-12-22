@@ -40,7 +40,7 @@ import type { GlobalTool } from "./init.ts";
 import { parseTools, setupRepo } from "./setup.ts";
 import { captureHook, noteHookSeen } from "./live.ts";
 
-export const VERSION = "0.1.11";
+export const VERSION = "0.1.12";
 
 /** Shown by bees init and bees doctor, unless a loaded extension (AgentBees Pro) includes a commercial license. */
 export const COMMERCIAL_NOTICE =
