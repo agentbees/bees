@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolName } from "./handoff.ts";
 import { isSecretFile, mask } from "./mask.ts";
 import { toolNotes } from "./extensions.ts";
+import { BRIEF_DRAFT_HELP, ingestBriefDraft, isBriefDraft } from "./brief-draft.ts";
 import { answeredRequest, recordDecisionsFrom } from "./decisions.ts";
 import { aidlcPlanSummary, aidlcProgress, newlyDone, readAidlcPlan } from "./aidlc-plan.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
@@ -62,6 +63,11 @@ export function sessionStart(
 
 /** Append one change record (and a stage move first, when AI-DLC's stage changed). */
 export function recordToolEvent(root: string, tool: string, session: string, event: ToolEvent | null): void {
+  // The agent's brief, written to .bees/brief-draft.json: save it now, and don't log writing it as a change.
+  if (event?.files?.some((f) => isBriefDraft(f.path))) {
+    ingestBriefDraft(root);
+    event = event.files.every((f) => isBriefDraft(f.path)) ? null : { ...event, files: event.files.filter((f) => !isBriefDraft(f.path)) };
+  }
   const { store, state } = openStore(root);
   store.heartbeat(session);
   if (event) {
@@ -193,6 +199,7 @@ export function stop(
   stopHookActive: boolean | undefined,
   decision: "block" | "deny" | "continue" = "block",
 ): string | undefined {
+  ingestBriefDraft(root);
   if (stopHookActive) return undefined; // already asked once this turn: never loop
   const config = loadConfig(root);
   if (config.stopBriefThreshold <= 0) return undefined;
@@ -208,8 +215,7 @@ export function stop(
     reason:
       `AgentBees: ${unbriefed} changes are not in the handoff brief yet. Call the bees_save_handoff tool now ` +
       "with short sections: where (current state), decisions, rejected (options turned down and why), questions " +
-      "(still open), next (the next step). If that tool is unavailable, run `bees brief --save` with the same JSON " +
-      "on stdin. Then stop.",
+      `(still open), next (the next step). If that tool is unavailable, ${BRIEF_DRAFT_HELP}. Then stop.`,
   });
 }
 
@@ -219,6 +225,7 @@ export function stop(
  * newer changes then travel as "changes since the brief".
  */
 export function sessionEnd(root: string, tool: string, session: string, reason: string): void {
+  ingestBriefDraft(root);
   const { store, state } = openStore(root);
   store.append(base(tool, session, "session_end", `Session ended in ${toolName(tool)} (${reason})`, state.stageSlug));
   store.releaseLock(session);

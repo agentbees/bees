@@ -144,7 +144,7 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees stats [--json]` | How often work moved between tools and machines in this repo, read from the local log |
 | `bees init --decisions` | Teach every tool to state decisions as `DECISION(id)` lines (a marked block in `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.kiro/steering/agentbees.md`) |
 | `bees brief --rebuild` | Brief from AI-DLC state and the change log, keeping the agent's earlier notes |
-| `bees brief --save` | Brief from JSON on stdin (`where`, `decisions`, `rejected`, `questions`, `next`) |
+| `bees brief --save` | Brief from JSON on stdin (`where`, `decisions`, `rejected`, `questions`, `next`). Agents without the bees MCP tools write the same JSON to `.bees/brief-draft.json` instead, and bees saves it |
 | `bees search <words>` | Search the project knowledge, every archived conversation and the change log |
 | `bees transcripts [<session>]` | List archived conversations, or print one in full (`--from N --limit N`) |
 | `bees remember <category> "<fact>"` | Keep a lasting fact: `decision`, `rejected`, `architecture`, `convention`, `gotcha`, `fact`, `question` |
