@@ -16,6 +16,10 @@
 - **A hint after a usage-limit stop.** `bees status` adds one line, for example "Claude Code stopped on a usage limit
   20 min ago. Continue in Codex: bees resume codex", naming only installed tools. A suggestion only: bees never
   switches by itself. Turn it off per repo with `bees config switch-hint off`.
+- **For extensions (SDK):** where work stopped (`lastStop`), installed tools (`installedTargets`), each tool's
+  readiness in a repo (`readiness`: installed, folder trusted, signed in, hooks seen working; read-only, bees never
+  writes a tool's files), and opening a tool with the handoff (`openCommand`, `openMessage`). AgentBees Pro's auto
+  mode builds on these.
 - **Stop reasons and spec progress as structured fields.** "Stopped: …" records now carry `stop: {reason}`
   (`usage_limit`, `billing`, `auth`, `server_error`, `out_of_tokens` or `other`), and the workflow plan records for
   a Kiro spec or the AI-DLC plan carry `progress: {spec, done, total}`. The Board and AgentBees Pro read these

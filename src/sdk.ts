@@ -23,3 +23,11 @@ export { branchAt, branchFor, gitDirFor } from "./git.ts";
 export { beesLaunch, launchFor } from "./init.ts";
 export { beesOn, globalDir } from "./global.ts";
 export { ensureDir, machineId, now, readJson, sha, writeFileAtomic, writeJsonAtomic } from "./util.ts";
+
+// Where work stopped, which tools are installed and ready, and opening one with the handoff (AgentBees Pro auto mode).
+export { continueIn, installedTargets, lastStop, parseTarget, switchHint, TARGETS, type Stop, type Target } from "./switch.ts";
+export { readiness, readinessLine, type Readiness } from "./readiness.ts";
+export { openCommand, openMessage, toolBinary } from "./open.ts";
+export { handoff } from "./handoff.ts";
+export { readHooksSeen } from "./live.ts";
+export type { StopReason } from "./store.ts";
