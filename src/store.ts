@@ -42,8 +42,15 @@ export interface ChangeRecord {
   /** Complete text (secrets masked) for prompts, agent replies and AI-DLC decisions; `summary` stays one line. */
   text?: string;
   files?: FileRef[];
+  /** Why a turn ended early (the `audit` "Stopped: …" records), as a stable reason the Board and AgentBees Pro can read. */
+  stop?: { reason: StopReason };
+  /** Progress of a Kiro spec or the AI-DLC plan (`plan` records from the workflow): its name and counts only. */
+  progress?: { spec: string; done: number; total: number };
   prev: string;
 }
+
+/** usage_limit: the subscription's usage or rate limit; out_of_tokens: output or token budget used up. */
+export type StopReason = "usage_limit" | "billing" | "auth" | "server_error" | "out_of_tokens" | "other";
 
 export type NewRecord = Omit<ChangeRecord, "v" | "seq" | "ts" | "prev" | "machine"> & { machine?: string };
 
@@ -208,6 +215,8 @@ export class Store {
       summary: input.summary,
       ...(input.text ? { text: input.text } : {}),
       ...(input.files?.length ? { files: input.files } : {}),
+      ...(input.stop ? { stop: input.stop } : {}),
+      ...(input.progress ? { progress: input.progress } : {}),
       prev: head.hash,
     };
     const line = JSON.stringify(record);

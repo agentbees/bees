@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { openStore, toolName } from "./handoff.ts";
 import { base, fileRef } from "./hooks.ts";
 import { isSecretFile, mask } from "./mask.ts";
+import type { StopReason } from "./store.ts";
 import { readJson, sha, writeJsonAtomic } from "./util.ts";
 
 /**
@@ -158,6 +159,20 @@ const LIMIT_WORDS: Record<string, string> = {
   error: "stopped on an error",
 };
 
+const STOP_REASONS: Record<string, StopReason> = {
+  rate_limit: "usage_limit",
+  billing_error: "billing",
+  authentication_failed: "auth",
+  server_error: "server_error",
+  max_output_tokens: "out_of_tokens",
+  MAX_TOKEN_BUDGET_EXCEEDED: "out_of_tokens",
+};
+
+/** A tool's own stop reason, as one of the stable reasons records carry. */
+export function stopReason(reason: string): StopReason {
+  return STOP_REASONS[reason] ?? "other";
+}
+
 /**
  * The turn ended because the tool failed, not because the work was done (Claude Code StopFailure, Antigravity
  * Stop terminationReason, Cursor stop status "error"). The handoff and the Board show where it stopped.
@@ -168,7 +183,7 @@ export function recordStopped(root: string, tool: string, session: string, reaso
   const words = LIMIT_WORDS[reason] ?? `stopped (${reason})`;
   const name = toolName(tool);
   const extra = detail ? `: ${detail.replace(/\s+/g, " ").slice(0, 120)}` : "";
-  store.append(base(tool, session, "audit", `Stopped: ${name} ${words}${extra}`, state.stageSlug));
+  store.append({ ...base(tool, session, "audit", `Stopped: ${name} ${words}${extra}`, state.stageSlug), stop: { reason: stopReason(reason) } });
 }
 
 /** Keep the tool's compaction summary as a `summary` record, once per distinct text. */

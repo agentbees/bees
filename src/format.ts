@@ -93,6 +93,19 @@ export const HANDOFF_SCHEMA = {
               properties: { path: { type: "string" }, before: { type: ["string", "null"] }, after: { type: ["string", "null"], description: "First 8 hex characters of the file's sha256 after the change." } },
             },
           },
+          stop: {
+            type: "object",
+            required: ["reason"],
+            properties: {
+              reason: { enum: ["usage_limit", "billing", "auth", "server_error", "out_of_tokens", "other"], description: "Why the turn ended early (\"Stopped: …\" audit records)." },
+            },
+          },
+          progress: {
+            type: "object",
+            required: ["spec", "done", "total"],
+            description: "Progress of a Kiro spec or the AI-DLC plan (workflow plan records): counts only.",
+            properties: { spec: { type: "string" }, done: { type: "integer", minimum: 0 }, total: { type: "integer", minimum: 0 } },
+          },
           prev: { type: "string" },
         },
       },

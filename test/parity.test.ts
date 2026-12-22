@@ -18,6 +18,7 @@ import { openCommand, previewHandoff } from "../src/open.ts";
 import { nextPlan } from "../src/plan.ts";
 import { handoffsIn } from "../src/stats.ts";
 import type { ChangeRecord } from "../src/store.ts";
+import { stopReason } from "../src/turnend.ts";
 import { makeRepo } from "./helpers.ts";
 
 function beesRepo(): string {
@@ -174,6 +175,20 @@ describe("phase 4: redaction, completeness, preview", () => {
     handleCodexHook("PostCompact", { session_id: "c1", transcript_path: rollout }, "pc");
     expect(kinds(root, "summary").map((r) => r.text)).toEqual(["We built the API; tests remain.", "Codex summary of the work."]);
     expect(kinds(root, "audit").map((r) => r.summary)).toContain("Stopped: Claude Code hit its usage limit");
+    // A stable reason beside the words, so the Board and Pro don't parse English.
+    expect(kinds(root, "audit").find((r) => r.summary.startsWith("Stopped:"))!.stop).toEqual({ reason: "usage_limit" });
+  });
+
+  test("each tool's stop reason maps to one of the stable reasons", () => {
+    expect(stopReason("rate_limit")).toBe("usage_limit");
+    expect(stopReason("billing_error")).toBe("billing");
+    expect(stopReason("authentication_failed")).toBe("auth");
+    expect(stopReason("server_error")).toBe("server_error");
+    expect(stopReason("max_output_tokens")).toBe("out_of_tokens");
+    expect(stopReason("MAX_TOKEN_BUDGET_EXCEEDED")).toBe("out_of_tokens");
+    expect(stopReason("ERROR")).toBe("other");
+    expect(stopReason("error")).toBe("other");
+    expect(stopReason("something new")).toBe("other");
   });
 
   test("bees handoff --dry-run shows the text and what was left out", () => {
@@ -325,6 +340,7 @@ describe("AI-DLC plan", () => {
     const plan = kinds(root, "plan").at(-1)!;
     expect(plan.tool).toBe("aidlc");
     expect(plan.summary).toBe("AI-DLC: 1 of 4 stages · now units-generation (awaiting approval) · u2-api code-generation: 2 of 4 steps");
+    expect(plan.progress).toEqual({ spec: "251210-inventory-api", done: 1, total: 4 });
     // The agent's own task list section ignores AI-DLC's record.
     const { store, state } = openStore(root);
     expect(buildContext(store, state, { tool: "codex", session: "x", budget: 20_000 })).not.toContain("## Plan (");

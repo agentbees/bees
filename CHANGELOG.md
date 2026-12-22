@@ -10,6 +10,11 @@
   closes an older session only once its process has exited, or when the same process starts a new conversation.
   Kiro and Antigravity had the same gap and get the same fix. On Windows, or where the process can't be found, the
   previous session is closed as before. The notes are kept in `.bees/open-sessions.json` (local, not committed).
+- **Stop reasons and spec progress as structured fields.** "Stopped: …" records now carry `stop: {reason}`
+  (`usage_limit`, `billing`, `auth`, `server_error`, `out_of_tokens` or `other`), and the workflow plan records for
+  a Kiro spec or the AI-DLC plan carry `progress: {spec, done, total}`. The Board and AgentBees Pro read these
+  instead of parsing the English summary. Counts and names only: no conversation text. Both schemas
+  (`schema/handoff-v1.schema.json`, `docs/schemas/change-record.schema.json`) list the new fields.
 
 ## 0.1.11 (2026-12-19)
 

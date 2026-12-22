@@ -147,6 +147,12 @@ function count(items: Array<{ mark: Mark; skip?: boolean }>): { done: number; to
   return { done: live.filter((i) => i.mark === "done").length, total: live.length };
 }
 
+/** The plan's progress for records: the intent folder's name and its stages done (skipped stages left out). */
+export function aidlcProgress(plan: AidlcPlan): { spec: string; done: number; total: number } {
+  const name = plan.intentDir.replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop() || "AI-DLC";
+  return { spec: name, ...count(plan.stages) };
+}
+
 /** One line for the board: "AI-DLC: 15 of 22 stages · functional-design: 3 of 9 steps". */
 export function aidlcPlanSummary(plan: AidlcPlan): string {
   const s = count(plan.stages);

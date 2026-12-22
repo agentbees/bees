@@ -4,7 +4,7 @@ import { buildContext, isReportable, loadConfig, openStore, rebuildBrief, toolNa
 import { isSecretFile, mask } from "./mask.ts";
 import { toolNotes } from "./extensions.ts";
 import { answeredRequest, recordDecisionsFrom } from "./decisions.ts";
-import { aidlcPlanSummary, newlyDone, readAidlcPlan } from "./aidlc-plan.ts";
+import { aidlcPlanSummary, aidlcProgress, newlyDone, readAidlcPlan } from "./aidlc-plan.ts";
 import type { FileRef, Kind, Store } from "./store.ts";
 import { type KiroSpec, taskLabel } from "./kiro-spec.ts";
 import { ensureDir, readJson, sha, truncate, writeJsonAtomic } from "./util.ts";
@@ -106,7 +106,7 @@ function recordAidlcProgress(store: Store, tool: string, session: string, stateP
     const where = `${plan.current.unit ? `${plan.current.unit} ` : ""}${plan.current.stage}`;
     for (const text of fresh) store.append(base(tool, session, "audit", `Step done (${where}): ${text}`, stageSlug));
   }
-  if (summary !== known.summary) store.append({ ...base("aidlc", session, "plan", summary, stageSlug), agent: "workflow", text: summary });
+  if (summary !== known.summary) store.append({ ...base("aidlc", session, "plan", summary, stageSlug), agent: "workflow", text: summary, progress: aidlcProgress(plan) });
   if (summary !== known.summary || known.plan !== plan.current?.path || done.length !== (known.done ?? []).length) writeJsonAtomic(path, { plan: plan.current?.path, done, summary });
 }
 
@@ -127,7 +127,7 @@ function recordTaskProgress(store: Store, tool: string, session: string, spec: K
     writeJsonAtomic(path, done);
     // The spec's progress as a workflow plan record, so the Board shows it (the handoff shows the full task list).
     const summary = `Kiro spec ${spec.name}: ${spec.done} of ${spec.total} tasks${spec.next ? ` · next: ${taskLabel(spec.next)}` : ""}`;
-    store.append({ ...base(tool, session, "plan", summary, stageSlug), agent: "workflow", text: summary });
+    store.append({ ...base(tool, session, "plan", summary, stageSlug), agent: "workflow", text: summary, progress: { spec: spec.name, done: spec.done, total: spec.total } });
   }
 }
 
