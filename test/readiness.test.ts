@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_CONFIG } from "../src/handoff.ts";
 import { noteHookSeen } from "../src/live.ts";
-import { claudeSignedIn, claudeTrusted, codexTrusted, readiness, readinessLine } from "../src/readiness.ts";
+import { claudeSignedIn, claudeTrusted, codexTrusted, readiness, readinessLine, samePath, withParents } from "../src/readiness.ts";
 import { makeRepo } from "./helpers.ts";
 
 const saved: Record<string, string | undefined> = {};
@@ -55,6 +55,21 @@ describe("folder trust and sign-in, read from each tool's own files", () => {
   });
 });
 
+describe("paths on every OS", () => {
+  test("Windows paths compare whatever their slashes or letter case; parents end at the drive", () => {
+    expect(samePath("C:\\Work\\api\\", "win32")).toBe("c:/work/api");
+    expect(samePath("c:/work/api", "win32")).toBe("c:/work/api");
+    expect(samePath("/Work/api/", "darwin")).toBe("/Work/api");
+    expect(withParents("C:\\Work\\api", "win32")).toEqual(["c:/work/api", "c:/work", "c:"]);
+    expect(withParents("/work/api", "linux")).toEqual(["/work/api", "/work", "/"]);
+  });
+
+  test("a Windows Codex config with escaped backslashes trusts the folder", () => {
+    const toml = '[projects."C:\\\\Users\\\\pat\\\\api"]\ntrust_level = "trusted"\n';
+    expect(codexTrusted("C:\\Users\\pat\\api\\src", toml)).toBe(true);
+  });
+});
+
 describe("readiness in a repo", () => {
   test("each missing step is named, and a tool is ready once all are done", () => {
     const root = makeRepo({});
@@ -68,7 +83,8 @@ describe("readiness in a repo", () => {
     expect(codex.problems).toContain("trust this folder in Codex");
     expect(codex.problems).toContain("sign in to Codex");
 
-    writeFileSync(join(process.env.CODEX_HOME!, "config.toml"), `[projects."${root}"]\ntrust_level = "trusted"\n`);
+    // As TOML spells it: backslashes in a Windows path are escaped.
+    writeFileSync(join(process.env.CODEX_HOME!, "config.toml"), `[projects."${root.replace(/\\/g, "\\\\")}"]\ntrust_level = "trusted"\n`);
     writeFileSync(join(process.env.CODEX_HOME!, "auth.json"), "{}");
     noteHookSeen(root, "codex", "SessionStart");
     const after = readiness(root, "codex");

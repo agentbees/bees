@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { toolName } from "./handoff.ts";
 import { codexHome, findOnPath } from "./init.ts";
 import { readHooksSeen } from "./live.ts";
@@ -27,15 +27,25 @@ export interface Readiness {
 /** hooks-seen.json keys (the first argument of `bees hook <tool>`). */
 const HOOK_KEY: Record<Target, string> = { "claude-code": "claude", codex: "codex", cursor: "cursor", antigravity: "agy", kiro: "kiro", "gemini-cli": "gemini" };
 
-/** The folder and every folder above it: a tool that trusted a parent trusts its subfolders. */
-function withParents(root: string): string[] {
+/**
+ * One spelling for a path, so a tool's saved keys compare with this repo's path on every OS: forward slashes, no
+ * trailing slash, and on Windows any letter case ("C:\\Work\\api" and "c:/work/api" are the same folder).
+ */
+export function samePath(path: string, platform = process.platform): string {
+  const slashes = path.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
+  return platform === "win32" ? slashes.toLowerCase() : slashes;
+}
+
+/** The folder and every folder above it, as samePath spellings: a tool that trusted a parent trusts its subfolders. */
+export function withParents(root: string, platform = process.platform): string[] {
   const out: string[] = [];
-  let dir = resolve(root);
+  const absolute = isAbsolute(root) || root.startsWith("/") || /^[a-z]:[\\/]/i.test(root);
+  let dir = samePath(absolute ? root : resolve(root), platform);
   for (;;) {
     out.push(dir);
-    const up = dirname(dir);
-    if (up === dir) return out;
-    dir = up;
+    const cut = dir.lastIndexOf("/");
+    if (cut < 0 || dir === "/" || /^[a-z]:$/i.test(dir)) return out;
+    dir = cut === 0 ? "/" : dir.slice(0, cut);
   }
 }
 
@@ -61,8 +71,12 @@ function claudeState(): Record<string, unknown> | null {
 
 export function claudeTrusted(root: string, state = claudeState()): boolean | null {
   if (!state) return null;
-  const projects = (state.projects ?? {}) as Record<string, { hasTrustDialogAccepted?: unknown }>;
-  return withParents(root).some((dir) => projects[dir]?.hasTrustDialogAccepted === true);
+  const trusted = new Set(
+    Object.entries((state.projects ?? {}) as Record<string, { hasTrustDialogAccepted?: unknown }>)
+      .filter(([, project]) => project?.hasTrustDialogAccepted === true)
+      .map(([path]) => samePath(path)),
+  );
+  return withParents(root).some((dir) => trusted.has(dir));
 }
 
 export function claudeSignedIn(state = claudeState()): boolean | null {
@@ -84,7 +98,7 @@ export function codexTrusted(root: string, configToml = readText(join(codexHome(
       continue;
     }
     if (line.startsWith("[")) current = null;
-    else if (current && /^trust_level\s*=\s*["']trusted["']/.test(line)) trusted.add(resolve(current));
+    else if (current && /^trust_level\s*=\s*["']trusted["']/.test(line)) trusted.add(samePath(current));
   }
   return withParents(root).some((dir) => trusted.has(dir));
 }
