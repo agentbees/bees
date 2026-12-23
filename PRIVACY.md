@@ -1,9 +1,9 @@
 # What bees records, and what leaves your machine
 
-bees is local-first. **Unless you opt in to usage counts or use sync, nothing leaves your machine**: bees makes no
-network calls, sends no analytics, and only reads and writes files in your repository (plus your coding tools'
-hook settings when you run `bees init`). The only network code in `bees` itself is the opt-in usage report
-below; sync comes from extensions you install, such as AgentBees Pro.
+bees is local-first. **Unless you sign in, opt in to usage counts or use sync, nothing leaves your machine**: bees
+makes no network calls, sends no analytics, and only reads and writes files in your repository (plus your coding
+tools' hook settings when you run `bees init`). The only network code in `bees` itself is the optional sign-in
+and the opt-in usage report below; sync comes from extensions you install, such as AgentBees Pro.
 
 The local dashboard (`bees ui`) only reads `.bees/`: it listens on 127.0.0.1, requires the one-time link it
 prints, and makes no outside requests.
@@ -55,10 +55,19 @@ service doesn't store your IP address with the report. Turn it off any time with
 (or check it with `bees config telemetry`); `BEES_TELEMETRY=off` and CI environments turn it off whatever the
 setting. Saying no is remembered and nothing is ever sent.
 
+## A free account (optional)
+
+`bees init` offers once, at a terminal, to create a free AgentBees account (no credit card); `bees login` does the
+same any time. It opens agentbees.ai in your browser with a short code to check against your terminal, and saves
+a token in `~/.config/bees/credentials.json` (mode 600) once you confirm. Signed in, bees tells the AgentBees
+service your machine's id (a short hash of host and user name), its name (`BEES_MACHINE_NAME` or the host name)
+and its operating system, so the Free plan can count its 2 machines. It sends **no** handoff, prompts, code or
+file names: that needs Pro sync (below). `bees whoami` shows who is signed in; `bees logout` removes the token.
+
 ## With AgentBees Pro sync (optional and paid)
 
-Sync is off until you run `bees login` (or set `BEES_API` in a cloud session). Then bees sends the AgentBees
-service:
+Sync uses the same sign-in. It's on when the account's plan includes it (Pro or Business), or with `BEES_API` in a
+cloud session. Then bees sends the AgentBees service:
 
 - the change log for each work item, **with prompt text replaced by a placeholder** unless both the repo
   (`bees config prompt-sharing on`) and your organization allow prompt text;

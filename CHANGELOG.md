@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **An optional free account, no credit card.** `bees login` now lives in the free CLI: it opens agentbees.ai in
+  your browser with a short code to check against your terminal (nothing to paste), and signs this computer in
+  once you confirm. `bees init` offers it once, at a terminal; the answer is No unless you type yes, and bees keeps
+  working fully locally either way. The Free plan covers 2 computers. `bees whoami` and `bees logout` too.
+  AgentBees Pro uses the same sign-in (same credentials file), so upgrading turns sync on without logging in again.
+  `bees login --api <url> --token <t>` still works for cloud sessions and scripts.
+
 - **Opt-in anonymous usage counts.** `bees init` asks once, at a terminal, whether to share a weekly report: a
   random install ID, the bees version, the OS and CPU type, and which coding tools have sent bees hooks. Never
   code, prompts, file or repo names, paths or anything from the handoff. The answer is No unless you type yes;

@@ -3,6 +3,7 @@ import { exportHandoff } from "./format.ts";
 import { openInTool, previewHandoff } from "./open.ts";
 import { continueIn, installedTargets, lastStop, parseTarget, switchHint, type Target } from "./switch.ts";
 import { maybeSendUsage, sendUsage, setUsage, usageAnswered, usageOn } from "./usage.ts";
+import { clearCredentials, DEFAULT_API, deviceLogin, type Credentials, hello, loadCredentials, tokenLogin } from "./account.ts";
 import { statsReport } from "./stats.ts";
 import { installDecisionSnippet } from "./decisions.ts";
 import { appendFileSync, existsSync } from "node:fs";
@@ -99,6 +100,9 @@ Usage:
   bees config [prompt-sharing on|off]   Show this repo's settings, or set whether prompt text is shared (Pro sync)
   bees config switch-hint on|off        After a usage-limit stop, suggest another installed tool (default on)
   bees config telemetry on|off          Opt-in anonymous usage counts, once a week (default off)
+  bees login [--api <url>] [--token <t>] Optional free AgentBees account (no credit card): sign in with a code in the browser
+  bees logout                           Sign out on this computer
+  bees whoami                           Who's signed in, and the plan
   bees doctor [--live]                  Check hooks, MCP registration and change-log integrity; --live also
                                         lists which hook events each tool has really sent in this repo
   bees hook claude|codex|gemini|agy|kiro|cursor <Event>
@@ -126,6 +130,26 @@ async function askChoice(options: Target[]): Promise<Target | null> {
     }
   } finally {
     rl.close();
+  }
+}
+
+/** Sign this computer in, say who's signed in, and turn Pro sync on when the plan has it. False on failure. */
+async function signIn(api: string, token: string | undefined): Promise<boolean> {
+  try {
+    const creds: Credentials = token ? await tokenLogin(api, token) : await deviceLogin(api, (t) => process.stdout.write(t));
+    const me = await hello(creds);
+    process.stdout.write(`Signed in as ${me.member} (${me.org}), ${me.planLabel ?? `${me.plan} plan`}.\n`);
+    const sync = extensionCommand("sync");
+    if (me.syncEnabled && sync) {
+      await sync.run(["--quiet"], commandContext());
+      process.stdout.write("AgentBees Pro sync uses this sign-in.\n");
+    } else if (me.plan === "free") {
+      process.stdout.write("Free plan: up to 2 computers. bees keeps working locally; syncing your work between computers comes with Pro.\n");
+    }
+    return true;
+  } catch (e) {
+    process.stderr.write(`bees login: ${(e as Error).message}\n`);
+    return false;
   }
 }
 
@@ -239,7 +263,7 @@ function phaseOf(tool: string, event: string): HookContext["phase"] {
 }
 
 /** Commands AgentBees Pro adds; without it they explain where to get it. */
-const PRO_COMMANDS = new Set(["login", "logout", "sync", "board", "overlap", "encryption"]);
+const PRO_COMMANDS = new Set(["sync", "board", "overlap", "encryption"]);
 
 function help(): string {
   const more = extensionHelp();
@@ -413,6 +437,17 @@ export async function main(argv: string[]): Promise<number> {
           setUsage(share);
           process.stdout.write(share ? "Thanks: usage counts are on.\n" : "Usage counts are off. Nothing is sent.\n");
         }
+        // The optional free account, offered once per person, at a terminal only.
+        if (interactive && !loadCredentials() && !loadGlobal().accountOffered) {
+          saveGlobal({ accountOffered: new Date().toISOString() });
+          const join = await askNo(
+            "\nOptional: create a free AgentBees account (no credit card). It signs bees in on this computer, shows your\n" +
+              "repos and tools on a dashboard, and lets you try Pro sync later. bees keeps working fully locally either way.\n" +
+              "Create a free account now? [y/N] ",
+          );
+          if (join) await signIn(DEFAULT_API, undefined);
+          else process.stdout.write("No account. Create one any time with: bees login\n");
+        }
         process.stdout.write(commercialNotice());
         return 0;
       }
@@ -468,6 +503,36 @@ export async function main(argv: string[]): Promise<number> {
       const hint = switchHint(root);
       if (hint) process.stdout.write(`${hint}\n`);
       return 0;
+    }
+
+    case "login": {
+      // A free AgentBees account (no credit card): a short code confirmed in the browser, or --token for scripts.
+      const api = flag(args, "--api") ?? process.env.BEES_API ?? DEFAULT_API;
+      const token = flag(args, "--token");
+      return (await signIn(api, token)) ? 0 : 1;
+    }
+
+    case "logout": {
+      const had = clearCredentials();
+      process.stdout.write(had ? "Signed out on this computer. bees keeps working locally.\n" : "Not signed in on this computer.\n");
+      if (process.env.BEES_API) process.stdout.write("BEES_API is still set in this environment, so AgentBees Pro sync keeps using it.\n");
+      return 0;
+    }
+
+    case "whoami": {
+      const creds = loadCredentials();
+      if (!creds) {
+        process.stdout.write("Not signed in. bees works locally without an account. Create a free one (no credit card): bees login\n");
+        return 0;
+      }
+      try {
+        const me = await hello(creds);
+        process.stdout.write(`${me.member}${me.email ? ` <${me.email}>` : ""}, ${me.org} · ${me.planLabel ?? `${me.plan} plan`} · ${creds.api}\n`);
+        return 0;
+      } catch (e) {
+        process.stderr.write(`${(e as Error).message}\n`);
+        return 1;
+      }
     }
 
     case "usage-report": {

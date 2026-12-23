@@ -16,6 +16,8 @@ export interface GlobalSettings {
   autoEnableIgnore?: string[];
   /** Opt-in anonymous usage counts (usage.ts): off unless the person said yes. */
   usage?: UsageSettings;
+  /** When `bees init` offered the optional free account, so it's offered only once. */
+  accountOffered?: string;
 }
 
 export { globalDir };
