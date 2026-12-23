@@ -1,9 +1,9 @@
 # What bees records, and what leaves your machine
 
-bees is local-first. **Without sync, nothing leaves your machine**: bees makes no network calls at all, sends
-no telemetry or analytics, and only reads and writes files in your repository (plus your coding tools' hook
-settings when you run `bees init`). `bees` has no network code at all; network features come only from
-extensions you install, such as AgentBees Pro (below).
+bees is local-first. **Unless you sign in, opt in to usage counts or use sync, nothing leaves your machine**: bees
+makes no network calls, sends no analytics, and only reads and writes files in your repository (plus your coding
+tools' hook settings when you run `bees init`). The only network code in `bees` itself is the optional sign-in
+and the opt-in usage report below; sync comes from extensions you install, such as AgentBees Pro.
 
 The local dashboard (`bees ui`) only reads `.bees/`: it listens on 127.0.0.1, requires the one-time link it
 prints, and makes no outside requests.
@@ -40,10 +40,34 @@ File contents are never copied into the change log: only paths and a short hash 
 Turn off the conversation archive with `"archiveTranscripts": false` in `.bees/config.json`. Masking is
 pattern-based and can miss an unusual secret: review the committed brief and knowledge like any other file.
 
+## Usage counts (optional, off unless you say yes)
+
+`bees init` asks once, at a terminal: "Share anonymous usage counts once a week? [y/N]". The answer is **No**
+unless you type yes, and scripts and CI are never asked. If you say yes, bees sends one small report a week to
+`app.agentbees.ai`, in the background from a hook:
+
+- a random install ID made on your machine (not derived from you, the machine or the repo);
+- the bees version, the operating system and the CPU type;
+- which coding tools have sent bees hooks in the repo it ran in (for example `claude`, `codex`).
+
+Never code, prompts, replies, file names, repo names, paths, branch names or anything from the handoff. The
+service doesn't store your IP address with the report. Turn it off any time with `bees config telemetry off`
+(or check it with `bees config telemetry`); `BEES_TELEMETRY=off` and CI environments turn it off whatever the
+setting. Saying no is remembered and nothing is ever sent.
+
+## A free account (optional)
+
+`bees init` offers once, at a terminal, to create a free AgentBees account (no credit card); `bees login` does the
+same any time. It opens agentbees.ai in your browser with a short code to check against your terminal, and saves
+a token in `~/.config/bees/credentials.json` (mode 600) once you confirm. Signed in, bees tells the AgentBees
+service your machine's id (a short hash of host and user name), its name (`BEES_MACHINE_NAME` or the host name)
+and its operating system, so the Free plan can count its 2 machines. It sends **no** handoff, prompts, code or
+file names: that needs Pro sync (below). `bees whoami` shows who is signed in; `bees logout` removes the token.
+
 ## With AgentBees Pro sync (optional and paid)
 
-Sync is off until you run `bees login` (or set `BEES_API` in a cloud session). Then bees sends the AgentBees
-service:
+Sync uses the same sign-in. It's on when the account's plan includes it (Pro or Business), or with `BEES_API` in a
+cloud session. Then bees sends the AgentBees service:
 
 - the change log for each work item, **with prompt text replaced by a placeholder** unless both the repo
   (`bees config prompt-sharing on`) and your organization allow prompt text;

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **An optional free account, no credit card.** `bees login` now lives in the free CLI: it opens agentbees.ai in
+  your browser with a short code to check against your terminal (nothing to paste), and signs this computer in
+  once you confirm. `bees init` offers it once, at a terminal; the answer is No unless you type yes, and bees keeps
+  working fully locally either way. The Free plan covers 2 computers. `bees whoami` and `bees logout` too.
+  AgentBees Pro uses the same sign-in (same credentials file), so upgrading turns sync on without logging in again.
+  `bees login --api <url> --token <t>` still works for cloud sessions and scripts.
+
+- **Opt-in anonymous usage counts.** `bees init` asks once, at a terminal, whether to share a weekly report: a
+  random install ID, the bees version, the OS and CPU type, and which coding tools have sent bees hooks. Never
+  code, prompts, file or repo names, paths or anything from the handoff. The answer is No unless you type yes;
+  scripts and CI are never asked, and `BEES_TELEMETRY=off` or a CI environment turns it off regardless.
+  `bees config telemetry on|off` changes it. Sent from a background process, never holding up a tool.
+  PRIVACY.md describes exactly what's sent.
+
 ## 0.1.13 (2026-12-22)
 
 - **Saving the brief no longer stops Claude Code for a safety prompt.** When the `bees_save_handoff` tool isn't

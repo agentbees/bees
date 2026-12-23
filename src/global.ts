@@ -7,12 +7,17 @@ import { join, resolve } from "node:path";
 import { enableRepo, installKiroHooks, KIRO_TRIGGERS, kiroHooksInstalled, launchFor } from "./init.ts";
 import { readJson, writeJsonAtomic } from "./util.ts";
 import { globalDir } from "./paths.ts";
+import type { UsageSettings } from "./usage.ts";
 
 export interface GlobalSettings {
   /** Turn AgentBees on automatically in any git repository the first time a coding tool runs there. */
   autoEnable?: boolean;
   /** Repositories auto-enable leaves alone (absolute paths). */
   autoEnableIgnore?: string[];
+  /** Opt-in anonymous usage counts (usage.ts): off unless the person said yes. */
+  usage?: UsageSettings;
+  /** When `bees init` offered the optional free account, so it's offered only once. */
+  accountOffered?: string;
 }
 
 export { globalDir };
