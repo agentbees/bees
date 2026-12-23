@@ -152,6 +152,7 @@ Building from source: see [CONTRIBUTING.md](CONTRIBUTING.md).
 | `bees ui [--port N] [--open]` | Local AgentBees dashboard: events from every tool, work items, briefs, conversations, knowledge, search |
 | `bees config [prompt-sharing on\|off]` | Show this repo's settings, or set whether prompt text syncs (your organization must allow it too: Organization page, Business and up) |
 | `bees config switch-hint on\|off` | After a usage-limit stop, `bees status` suggests another installed tool (default on) |
+| `bees config telemetry on\|off` | Opt-in anonymous usage counts, one report a week (default off; see [PRIVACY.md](PRIVACY.md)) |
 | `bees doctor` | Check hooks, MCP registration, sync settings and change-log hash chain |
 | `bees doctor --live` | Also list which hook events each tool has really sent in this repo, and which it never has (read only) |
 | `bees hook <tool> <Event>` | Hook entry point (`claude`, `codex`, `gemini`, `agy`, `kiro`, `cursor`) |

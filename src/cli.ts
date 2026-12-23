@@ -2,6 +2,7 @@ import { importSessions, IMPORTABLE } from "./import.ts";
 import { exportHandoff } from "./format.ts";
 import { openInTool, previewHandoff } from "./open.ts";
 import { continueIn, installedTargets, lastStop, parseTarget, switchHint, type Target } from "./switch.ts";
+import { maybeSendUsage, sendUsage, setUsage, usageAnswered, usageOn } from "./usage.ts";
 import { statsReport } from "./stats.ts";
 import { installDecisionSnippet } from "./decisions.ts";
 import { appendFileSync, existsSync } from "node:fs";
@@ -97,6 +98,7 @@ Usage:
                                         knowledge, search (127.0.0.1 only, read-only)
   bees config [prompt-sharing on|off]   Show this repo's settings, or set whether prompt text is shared (Pro sync)
   bees config switch-hint on|off        After a usage-limit stop, suggest another installed tool (default on)
+  bees config telemetry on|off          Opt-in anonymous usage counts, once a week (default off)
   bees doctor [--live]                  Check hooks, MCP registration and change-log integrity; --live also
                                         lists which hook events each tool has really sent in this repo
   bees hook claude|codex|gemini|agy|kiro|cursor <Event>
@@ -122,6 +124,20 @@ async function askChoice(options: Target[]): Promise<Target | null> {
       if (named && options.includes(named)) return named;
       question = `Type a number from 1 to ${options.length}, or press Enter to cancel: `;
     }
+  } finally {
+    rl.close();
+  }
+}
+
+/** Ask a yes/no question whose answer is No unless the person types yes. Closing the input means no. */
+async function askNo(question: string): Promise<boolean> {
+  const cut = question.lastIndexOf("\n") + 1;
+  process.stdout.write(question.slice(0, cut));
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const closed = new Promise<null>((done) => rl.once("close", () => done(null)));
+    const answer = await Promise.race([rl.question(question.slice(cut)), closed]);
+    return answer !== null && /^(y|yes)$/i.test(answer.trim());
   } finally {
     rl.close();
   }
@@ -303,6 +319,8 @@ export async function main(argv: string[]): Promise<number> {
         }
         try {
           noteHookSeen(hookRoot, tool!, event);
+          // Opt-in usage counts: at most one report a week, sent from a background process.
+          maybeSendUsage(hookRoot);
         } catch (error) {
           logError(hookRoot, error);
         }
@@ -385,6 +403,16 @@ export async function main(argv: string[]): Promise<number> {
         if (args.includes("--decisions")) result.lines.push(...installDecisionSnippet(root));
         process.stdout.write(`AgentBees set up in ${root}\n${result.lines.map((l) => `  - ${l}`).join("\n")}\n`);
         process.stdout.write("Next: restart any coding tool that is open here. The handoff loads at session start.\nInstalled another coding tool later? Run bees init again: it adds only the new one.\n");
+        // Asked once per person, at a terminal only, and No unless they type yes.
+        if (interactive && !usageAnswered()) {
+          const share = await askNo(
+            "\nHelp improve bees: share anonymous usage counts once a week? Only the bees version, OS and which coding tools\n" +
+              "are set up, with a random ID. Never code, prompts, file or repo names. Change it any time: bees config telemetry on|off\n" +
+              "Share usage counts? [y/N] ",
+          );
+          setUsage(share);
+          process.stdout.write(share ? "Thanks: usage counts are on.\n" : "Usage counts are off. Nothing is sent.\n");
+        }
         process.stdout.write(commercialNotice());
         return 0;
       }
@@ -439,6 +467,12 @@ export async function main(argv: string[]): Promise<number> {
       for (const line of statusLines(root)) process.stdout.write(`${line}\n`);
       const hint = switchHint(root);
       if (hint) process.stdout.write(`${hint}\n`);
+      return 0;
+    }
+
+    case "usage-report": {
+      // Started in the background by a hook when an opt-in usage report is due (usage.ts).
+      await sendUsage(VERSION, args[0]);
       return 0;
     }
 
@@ -645,6 +679,16 @@ export async function main(argv: string[]): Promise<number> {
     }
 
     case "config": {
+      // Usage counts are a setting for this user, not for one repo.
+      if (args[0] === "telemetry") {
+        if (args[1] === "on" || args[1] === "off") {
+          setUsage(args[1] === "on");
+          process.stdout.write(args[1] === "on" ? "Usage counts are on: one anonymous report a week (bees version, OS, which tools; never code or prompts).\n" : "Usage counts are off. Nothing is sent.\n");
+          return 0;
+        }
+        process.stdout.write(`telemetry       ${usageOn() ? "on" : "off"}\n`);
+        return 0;
+      }
       const root = repoRoot();
       if (!existsSync(join(root, ".bees", "config.json"))) {
         process.stderr.write("AgentBees is not set up in this repo. Run: bees init\n");
@@ -667,7 +711,7 @@ export async function main(argv: string[]): Promise<number> {
       }
       if (setting === undefined) {
         const config = loadConfig(root);
-        process.stdout.write(`prompt-sharing  ${config.syncPromptText ? "on" : "off"}\nswitch-hint     ${config.switchHint === false ? "off" : "on"}\n${statusLines(root).map((l) => `${l}\n`).join("")}`);
+        process.stdout.write(`prompt-sharing  ${config.syncPromptText ? "on" : "off"}\nswitch-hint     ${config.switchHint === false ? "off" : "on"}\ntelemetry       ${usageOn() ? "on" : "off"} (this user, all repos)\n${statusLines(root).map((l) => `${l}\n`).join("")}`);
         return 0;
       }
       process.stderr.write("Usage: bees config [prompt-sharing on|off | switch-hint on|off]\n");
