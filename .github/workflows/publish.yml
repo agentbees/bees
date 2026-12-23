@@ -293,6 +293,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -302,14 +305,19 @@ jobs:
           PYPI: ${{ needs.pypi.result }}
         run: |
           version="${GITHUB_REF_NAME#v}"
+          # What changed: this version's section of CHANGELOG.md, so changes are written once. No section, no release.
+          changes=$(bun scripts/changelog-section.ts "$version")
           pip=""
           if [ "$PYPI" = success ]; then pip="Or with pip: \`pipx install agentbees==$version\`"; fi
           notes=$(printf '%s\n\n' \
-            "Install with one command: \`curl -fsSL https://agentbees.ai/install.sh | sh\` (macOS, Linux) or \`irm https://agentbees.ai/install.ps1 | iex\` (Windows)" \
+            "## What's new" \
+            "$changes" \
+            "## Install" \
+            "One command: \`curl -fsSL https://agentbees.ai/install.sh | sh\` (macOS, Linux) or \`irm https://agentbees.ai/install.ps1 | iex\` (Windows)" \
             "Or with npm: \`npm install -g @agentbees-cli/bees@$version\`" \
             ${pip:+"$pip"} \
-            "Or download the standalone binary for your platform below (check it against SHA256SUMS)." \
-            "Changes: see CHANGELOG.md.")
+            "Or Homebrew, Scoop, JBang, or the standalone binary for your platform below (check it against SHA256SUMS): see the [install guide](https://github.com/agentbees/bees/blob/main/docs/guide.md#1-install)." \
+            "Every release: [CHANGELOG.md](https://github.com/agentbees/bees/blob/main/CHANGELOG.md).")
           # A re-run (after fixing PyPI, say) finds the release already there. Its files stay as people downloaded
           # them; only the notes are refreshed, so they mention pip once PyPI has the version.
           existing=$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets --jq 'select(.isDraft | not) | .assets[].name' 2>/dev/null || true)
