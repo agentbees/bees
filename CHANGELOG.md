@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.14 (2026-12-24)
 
 - **An optional free account, no credit card.** `bees login` now lives in the free CLI: it opens agentbees.ai in
   your browser with a short code to check against your terminal (nothing to paste), and signs this computer in
