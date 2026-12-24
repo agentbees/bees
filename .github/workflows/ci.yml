@@ -305,12 +305,14 @@ jobs:
 
   # Every macOS check in one job, one after another: tests, Homebrew, JBang and SDKMAN!, and the install script.
   # GitHub runs at most 5 macOS jobs at once per account, and its Apple Silicon Macs are sometimes scarce, so CI
-  # takes one Mac instead of four (and leaves room for a release's macOS jobs). Named "Test (macos-latest)" because
+  # takes one Mac instead of four (and leaves room for a release's macOS jobs). Still named "Test (macos-latest)" because
   # the main branch ruleset requires that check. A failing step doesn't skip the ones after it.
   macos:
     timeout-minutes: 45
     name: Test (macos-latest)
-    runs-on: macos-latest
+    # Intel Macs: GitHub's Apple Silicon pool is often short, and its jobs were cancelled unstarted after 15 minutes
+    # about two times in three. The release still checks the darwin-arm64 binary on Apple Silicon (publish.yml).
+    runs-on: macos-15-intel
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_ANALYTICS: "1"
@@ -372,7 +374,7 @@ jobs:
       - name: JBang launcher (download, checksum, init, hook)
         if: ${{ !cancelled() }}
         run: |
-          python3 scripts/sdkman_zips.py darwin-arm64
+          python3 scripts/sdkman_zips.py "darwin-$(uname -m | sed 's/x86_64/x64/')"
           python3 -m http.server 8766 --bind 127.0.0.1 --directory dist/bin >/dev/null 2>&1 &
           for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8766/SHA256SUMS >/dev/null && break; sleep 0.5; done
           export BEES_DOWNLOAD_BASE=http://127.0.0.1:8766
@@ -387,7 +389,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           export SDKMAN_DIR="$RUNNER_TEMP/sdkman" SDKMAN_CANDIDATES_DIR="$RUNNER_TEMP/sdkman/candidates"
           mkdir -p "$SDKMAN_CANDIDATES_DIR/bees" && cd "$SDKMAN_CANDIDATES_DIR/bees"
-          unzip -q "$GITHUB_WORKSPACE/dist/sdkman/bees-$version-darwin-arm64.zip"
+          unzip -q "$GITHUB_WORKSPACE/dist/sdkman/bees-$version-darwin-$(uname -m | sed 's/x86_64/x64/').zip"
           mv "bees-$version" "$version" && ln -s "$version" current
           export PATH="$SDKMAN_CANDIDATES_DIR/bees/current/bin:$PATH"
           bees --version
