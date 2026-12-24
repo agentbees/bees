@@ -34,7 +34,7 @@ beforeAll(() => {
       if (url.pathname === "/v1/cli/hello") {
         if (req.headers.get("authorization") !== "Bearer bees_good") return json(401, { error: "unauthorized" });
         machines.push(req.headers.get("x-bees-machine-name") ?? "");
-        return json(200, { member: "Pat", email: "pat@example.test", org: "Solo", plan: "free", planLabel: "Free · 2 machines", syncEnabled: false });
+        return json(200, { member: "Pat", email: "pat@example.test", org: "Solo", plan: "free", planLabel: "Free · 1 machine", syncEnabled: false });
       }
       return json(404, {});
     },
@@ -87,10 +87,29 @@ describe("bees login", () => {
       return { stdout: await new Response(child.stdout).text() };
     };
     expect((await bees("whoami")).stdout).toContain("Not signed in. bees works locally without an account");
-    expect((await bees("login", "--api", api, "--token", "bees_good")).stdout).toContain("Signed in as Pat (Solo), Free · 2 machines.");
-    expect((await bees("whoami")).stdout).toContain("Pat <pat@example.test>, Solo · Free · 2 machines");
+    expect((await bees("login", "--api", api, "--token", "bees_good")).stdout).toContain("Signed in as Pat (Solo), Free · 1 machine.");
+    expect((await bees("whoami")).stdout).toContain("Pat <pat@example.test>, Solo · Free · 1 machine");
     expect((await bees("logout")).stdout).toContain("Signed out on this computer");
     expect(loadCredentials()).toBeNull();
     rmSync(credentialsPath(), { force: true });
+  });
+});
+
+describe("bees login when the service is slow or away", () => {
+  test("a server that doesn't answer in time gets a clear message, not 'operation aborted'", async () => {
+    const hang = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    const before = process.env.BEES_HTTP_TIMEOUT_MS;
+    process.env.BEES_HTTP_TIMEOUT_MS = "300";
+    try {
+      await expect(deviceLogin(`http://127.0.0.1:${hang.port}`, () => {}, { open: () => false, sleep: async () => {} })).rejects.toThrow("didn't answer within 0 seconds. Try again in a minute.");
+    } finally {
+      if (before === undefined) delete process.env.BEES_HTTP_TIMEOUT_MS;
+      else process.env.BEES_HTTP_TIMEOUT_MS = before;
+      hang.stop(true);
+    }
+  });
+
+  test("no service at all says so", async () => {
+    await expect(deviceLogin("http://127.0.0.1:9", () => {}, { open: () => false, sleep: async () => {} })).rejects.toThrow("Couldn't reach the AgentBees service");
   });
 });

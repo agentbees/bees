@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **`bees login` no longer gives up after 15 seconds.** The first request to AgentBees after a quiet spell can take
+  half a minute while its database wakes up, and `bees login` stopped with "The operation was aborted due to
+  timeout". It now waits up to a minute, says "Connecting to AgentBees…" if the first answer takes more than a few
+  seconds, and explains a real timeout or a missing connection in plain words.
+- **The Free plan is 1 computer**, with handoff between all six coding tools on it (0.1.14 said 2). More computers,
+  with your work synced between them, need a paid plan. `bees login` and the docs say so.
+
 ## 0.1.14 (2026-12-24)
 
 - **An optional free account, no credit card.** `bees login` now lives in the free CLI: it opens agentbees.ai in

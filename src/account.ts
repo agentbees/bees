@@ -8,7 +8,7 @@ import { ensureDir, machineId, readJson } from "./util.ts";
  * An optional free AgentBees account (no credit card), shared by the free CLI and AgentBees Pro. `bees login` signs
  * this machine in with a short code confirmed in the browser (no token to paste); the token is saved where Pro has
  * always looked for it (~/.config/bees/credentials.json, mode 600). Signed in, bees tells the AgentBees service
- * which machine this is (so the Free plan can count its 2 machines); on Pro and Business, sync uses the same login.
+ * which machine this is (the Free plan covers 1); on Pro and Business, sync uses the same login.
  * bees works fully locally without an account.
  */
 
@@ -50,13 +50,30 @@ function machineHeaders(): Record<string, string> {
   return { "x-bees-machine": machineId(), "x-bees-machine-name": machineName(), "x-bees-os": platform() };
 }
 
+/**
+ * How long one request may take. The AgentBees service can take half a minute to answer the first request after a
+ * quiet spell (its database wakes up), so this is generous; BEES_HTTP_TIMEOUT_MS overrides it (tests, slow links).
+ */
+function timeoutMs(): number {
+  const set = Number(process.env.BEES_HTTP_TIMEOUT_MS);
+  return Number.isFinite(set) && set > 0 ? set : 60_000;
+}
+
 async function call(api: string, method: string, path: string, body?: unknown, token?: string): Promise<{ status: number; data: Record<string, unknown> }> {
-  const res = await fetch(`${api.replace(/\/$/, "")}${path}`, {
-    method,
-    headers: { "content-type": "application/json", ...machineHeaders(), ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${api.replace(/\/$/, "")}${path}`, {
+      method,
+      headers: { "content-type": "application/json", ...machineHeaders(), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs()),
+    });
+  } catch (e) {
+    const name = (e as Error).name;
+    if (name === "TimeoutError" || name === "AbortError")
+      throw new Error(`The AgentBees service (${api}) didn't answer within ${Math.round(timeoutMs() / 1000)} seconds. Try again in a minute.`);
+    throw new Error(`Couldn't reach the AgentBees service (${api}): ${(e as Error).message}. Check your internet connection.`);
+  }
   let data: Record<string, unknown> = {};
   try {
     data = (await res.json()) as Record<string, unknown>;
@@ -106,7 +123,14 @@ export async function deviceLogin(
 ): Promise<Credentials> {
   const open = opts.open ?? openBrowser;
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
-  const started = await call(api, "POST", "/v1/auth/device", { machineName: machineName(), os: platform() });
+  // Say something straight away: the first request after a quiet spell can take half a minute.
+  const slow = setTimeout(() => out("Connecting to AgentBees (the first request after a quiet spell can take up to a minute)…\n"), 3000);
+  let started: Awaited<ReturnType<typeof call>>;
+  try {
+    started = await call(api, "POST", "/v1/auth/device", { machineName: machineName(), os: platform() });
+  } finally {
+    clearTimeout(slow);
+  }
   if (started.status !== 200) throw new Error(String(started.data.message ?? `The AgentBees service answered ${started.status}.`));
   const { deviceCode, userCode, verificationUrl } = started.data as { deviceCode: string; userCode: string; verificationUrl: string };
   const interval = Math.max(1, Number(started.data.interval) || 3) * 1000;
