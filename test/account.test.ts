@@ -34,7 +34,7 @@ beforeAll(() => {
       if (url.pathname === "/v1/cli/hello") {
         if (req.headers.get("authorization") !== "Bearer bees_good") return json(401, { error: "unauthorized" });
         machines.push(req.headers.get("x-bees-machine-name") ?? "");
-        return json(200, { member: "Pat", email: "pat@example.test", org: "Solo", plan: "free", planLabel: "Free · 2 machines", syncEnabled: false });
+        return json(200, { member: "Pat", email: "pat@example.test", org: "Solo", plan: "free", planLabel: "Free · 1 machine", syncEnabled: false });
       }
       return json(404, {});
     },
@@ -87,8 +87,8 @@ describe("bees login", () => {
       return { stdout: await new Response(child.stdout).text() };
     };
     expect((await bees("whoami")).stdout).toContain("Not signed in. bees works locally without an account");
-    expect((await bees("login", "--api", api, "--token", "bees_good")).stdout).toContain("Signed in as Pat (Solo), Free · 2 machines.");
-    expect((await bees("whoami")).stdout).toContain("Pat <pat@example.test>, Solo · Free · 2 machines");
+    expect((await bees("login", "--api", api, "--token", "bees_good")).stdout).toContain("Signed in as Pat (Solo), Free · 1 machine.");
+    expect((await bees("whoami")).stdout).toContain("Pat <pat@example.test>, Solo · Free · 1 machine");
     expect((await bees("logout")).stdout).toContain("Signed out on this computer");
     expect(loadCredentials()).toBeNull();
     rmSync(credentialsPath(), { force: true });

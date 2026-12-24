@@ -615,7 +615,7 @@ ${Z.map((Q,z)=>`  ${z+1}. ${_(Q)}`).join(`
 `)}
 `);let $=R$({input:process.stdin,output:process.stdout});try{let Q=new Promise((Y)=>$.once("close",()=>Y(null))),z=`Open which? [1-${Z.length}, Enter to cancel] `;for(;;){let Y=await Promise.race([$.question(z),Q]);if(Y===null||Y.trim()==="")return null;let X=Number(Y.trim());if(Number.isInteger(X)&&X>=1&&X<=Z.length)return Z[X-1];let W=E7(Y);if(W&&Z.includes(W))return W;z=`Type a number from 1 to ${Z.length}, or press Enter to cancel: `}}finally{$.close()}}async function r9(Z,$){try{let Q=$?await Y$(Z,$):await z$(Z,(X)=>process.stdout.write(X)),z=await g4(Q);process.stdout.write(`Signed in as ${z.member} (${z.org}), ${z.planLabel??`${z.plan} plan`}.
 `);let Y=i4("sync");if(z.syncEnabled&&Y)await Y.run(["--quiet"],Q5()),process.stdout.write(`AgentBees Pro sync uses this sign-in.
-`);else if(z.plan==="free")process.stdout.write(`Free plan: up to 2 computers. bees keeps working locally; syncing your work between computers comes with Pro.
+`);else if(z.plan==="free")process.stdout.write(`Free plan: this computer, with handoff between all six coding tools. More computers, with your work synced between them, need a paid plan.
 `);return!0}catch(Q){return process.stderr.write(`bees login: ${Q.message}
 `),!1}}async function s9(Z){let $=Z.lastIndexOf(`
 `)+1;process.stdout.write(Z.slice(0,$));let Q=R$({input:process.stdin,output:process.stdout});try{let z=new Promise((X)=>Q.once("close",()=>X(null))),Y=await Promise.race([Q.question(Z.slice($)),z]);return Y!==null&&/^(y|yes)$/i.test(Y.trim())}finally{Q.close()}}async function KQ(Z){let $=Z.lastIndexOf(`

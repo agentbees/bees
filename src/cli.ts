@@ -144,7 +144,7 @@ async function signIn(api: string, token: string | undefined): Promise<boolean> 
       await sync.run(["--quiet"], commandContext());
       process.stdout.write("AgentBees Pro sync uses this sign-in.\n");
     } else if (me.plan === "free") {
-      process.stdout.write("Free plan: up to 2 computers. bees keeps working locally; syncing your work between computers comes with Pro.\n");
+      process.stdout.write("Free plan: this computer, with handoff between all six coding tools. More computers, with your work synced between them, need a paid plan.\n");
     }
     return true;
   } catch (e) {

@@ -8,7 +8,7 @@ import { ensureDir, machineId, readJson } from "./util.ts";
  * An optional free AgentBees account (no credit card), shared by the free CLI and AgentBees Pro. `bees login` signs
  * this machine in with a short code confirmed in the browser (no token to paste); the token is saved where Pro has
  * always looked for it (~/.config/bees/credentials.json, mode 600). Signed in, bees tells the AgentBees service
- * which machine this is (so the Free plan can count its 2 machines); on Pro and Business, sync uses the same login.
+ * which machine this is (the Free plan covers 1); on Pro and Business, sync uses the same login.
  * bees works fully locally without an account.
  */
 

@@ -61,7 +61,7 @@ setting. Saying no is remembered and nothing is ever sent.
 same any time. It opens agentbees.ai in your browser with a short code to check against your terminal, and saves
 a token in `~/.config/bees/credentials.json` (mode 600) once you confirm. Signed in, bees tells the AgentBees
 service your machine's id (a short hash of host and user name), its name (`BEES_MACHINE_NAME` or the host name)
-and its operating system, so the Free plan can count its 2 machines. It sends **no** handoff, prompts, code or
+and its operating system, so the Free plan can count it (Free covers 1 computer). It sends **no** handoff, prompts, code or
 file names: that needs Pro sync (below). `bees whoami` shows who is signed in; `bees logout` removes the token.
 
 ## With AgentBees Pro sync (optional and paid)
