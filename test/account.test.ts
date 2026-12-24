@@ -94,3 +94,22 @@ describe("bees login", () => {
     rmSync(credentialsPath(), { force: true });
   });
 });
+
+describe("bees login when the service is slow or away", () => {
+  test("a server that doesn't answer in time gets a clear message, not 'operation aborted'", async () => {
+    const hang = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    const before = process.env.BEES_HTTP_TIMEOUT_MS;
+    process.env.BEES_HTTP_TIMEOUT_MS = "300";
+    try {
+      await expect(deviceLogin(`http://127.0.0.1:${hang.port}`, () => {}, { open: () => false, sleep: async () => {} })).rejects.toThrow("didn't answer within 0 seconds. Try again in a minute.");
+    } finally {
+      if (before === undefined) delete process.env.BEES_HTTP_TIMEOUT_MS;
+      else process.env.BEES_HTTP_TIMEOUT_MS = before;
+      hang.stop(true);
+    }
+  });
+
+  test("no service at all says so", async () => {
+    await expect(deviceLogin("http://127.0.0.1:9", () => {}, { open: () => false, sleep: async () => {} })).rejects.toThrow("Couldn't reach the AgentBees service");
+  });
+});
