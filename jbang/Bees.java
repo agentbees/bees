@@ -27,7 +27,7 @@ import java.util.Locale;
 
 public class Bees {
     // Updated with every release (a test checks it matches package.json).
-    static final String VERSION = "0.1.14";
+    static final String VERSION = "0.1.15";
 
     public static void main(String[] args) throws Exception {
         try {

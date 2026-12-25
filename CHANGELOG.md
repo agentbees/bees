@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.15 (2026-12-24)
 
 - **`bees login` no longer gives up after 15 seconds.** The first request to AgentBees after a quiet spell can take
   half a minute while its database wakes up, and `bees login` stopped with "The operation was aborted due to
