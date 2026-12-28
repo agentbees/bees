@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.20 (2026-12-28)
+
+- **The npm package no longer includes the source.** It carries the built CLI (`dist/bees.js`), the SDK for
+  extensions as a minified `dist/sdk.js`, and type definitions in `dist/types/`. `import … from
+  "@agentbees-cli/bees/sdk"` works as before, with types, on Node and Bun.
+
 ## 0.1.19 (2026-12-28)
 
 - **New homes for downloads and the Claude Code plugin.** Release files, the install scripts, the Homebrew tap, the
