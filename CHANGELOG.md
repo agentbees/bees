@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.21 (2026-12-28)
+
+- **A new session is no longer told the work is "still open" in a tool that has quit.** After you quit Codex (or Kiro,
+  or Antigravity, which send no end signal), the next tool's session-start handoff still warned that the work was open
+  there, for up to ten minutes, and the agent stopped to ask instead of continuing. The warning now checks that the
+  other tool is still running, as `bees status` already did.
+
 ## 0.1.20 (2026-12-28)
 
 - **The npm package no longer includes the source.** It carries the built CLI (`dist/bees.js`), the SDK for

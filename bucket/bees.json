@@ -1,5 +1,5 @@
 {
-    "version": "0.1.20",
+    "version": "0.1.21",
     "description": "Hand off AI coding sessions between Claude Code, Codex, Gemini CLI, Antigravity, Kiro and Cursor without losing context.",
     "homepage": "https://agentbees.ai",
     "license": {
@@ -8,8 +8,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/agentbees/bees-releases/releases/download/v0.1.20/bees-windows-x64.exe#/bees.exe",
-            "hash": "e31e42659edb64790ef46a991557977533005efef1d7bfdeccc9a3ce1c53a08f"
+            "url": "https://github.com/agentbees/bees-releases/releases/download/v0.1.21/bees-windows-x64.exe#/bees.exe",
+            "hash": "8c533240a40198bb9fda7fa5bd7555f815533180c11b74c586b94b392dbcbf27"
         }
     },
     "bin": "bees.exe",
