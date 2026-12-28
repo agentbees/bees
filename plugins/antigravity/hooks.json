@@ -1,0 +1,7 @@
+{
+  "agentbees": {
+    "SessionStart": [{ "type": "command", "command": "bees hook agy SessionStart", "timeout": 10 }],
+    "PostToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "bees hook agy PostToolUse", "timeout": 5 }] }],
+    "Stop": [{ "type": "command", "command": "bees hook agy Stop", "timeout": 5 }]
+  }
+}

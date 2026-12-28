@@ -1,0 +1,7 @@
+description = "Save the AgentBees handoff so another session or coding tool can continue"
+prompt = """
+Save the AgentBees handoff now by calling the bees_save_handoff tool with short sections:
+where (current state), decisions (and why), rejected (options turned down and why),
+questions (still open), next (the very next step). Bullets, no code.
+Then tell the person they can switch tools with: bees handoff <tool>
+"""

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bees hook cursor sessionStart"
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "bees hook cursor beforeSubmitPrompt"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "bees hook cursor postToolUse"
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "bees hook cursor postToolUseFailure"
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "bees hook cursor preCompact"
+      }
+    ],
+    "stop": [
+      {
+        "command": "bees hook cursor stop",
+        "loop_limit": 1
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "bees hook cursor sessionEnd"
+      }
+    ]
+  }
+}

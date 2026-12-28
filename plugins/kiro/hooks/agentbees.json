@@ -1,0 +1,46 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "agentbees-session-start",
+      "trigger": "SessionStart",
+      "description": "AgentBees: gives the assistant the handoff (brief + changes since) from the last session or tool.",
+      "action": {
+        "type": "command",
+        "command": "bees hook kiro SessionStart"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "agentbees-user-prompt-submit",
+      "trigger": "UserPromptSubmit",
+      "description": "AgentBees: starts the handoff on a chat's first prompt; reminds the assistant to save the brief when it is due.",
+      "action": {
+        "type": "command",
+        "command": "bees hook kiro UserPromptSubmit"
+      },
+      "timeout": 30
+    },
+    {
+      "name": "agentbees-post-tool-use",
+      "trigger": "PostToolUse",
+      "matcher": "^(?!(?:read|fs_read|read_file|read_files|read_code|list_directory|file_search|glob|grep_search|grep|web_fetch|web_search|disclose_context|tool_load|thinking|todo_list|report_progress|subagent_response)$)",
+      "description": "AgentBees: logs each file change, command and sub-agent to the handoff change log.",
+      "action": {
+        "type": "command",
+        "command": "bees hook kiro PostToolUse"
+      },
+      "timeout": 15
+    },
+    {
+      "name": "agentbees-stop",
+      "trigger": "Stop",
+      "description": "AgentBees: keeps a brief on disk so the next session can continue.",
+      "action": {
+        "type": "command",
+        "command": "bees hook kiro Stop"
+      },
+      "timeout": 15
+    }
+  ]
+}

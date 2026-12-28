@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "bees": { "command": "bees", "args": ["mcp", "--tool", "antigravity"] }
+  }
+}

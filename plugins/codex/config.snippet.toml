@@ -1,0 +1,4 @@
+# Add to ~/.codex/config.toml (or $CODEX_HOME/config.toml)
+[mcp_servers.bees]
+command = "bees"
+args = ["mcp", "--tool", "codex"]

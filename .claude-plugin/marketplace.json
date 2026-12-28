@@ -1,0 +1,26 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "agentbees",
+  "owner": {
+    "name": "AgentBees",
+    "url": "https://github.com/agentbees"
+  },
+  "description": "AgentBees: switch AI coding tools without starting over.",
+  "plugins": [
+    {
+      "name": "agentbees",
+      "source": "./plugins/claude-code",
+      "description": "Move to another coding tool, change machines or hand over to a teammate, and the next session continues where the last left off: your prompts, decisions and spec progress travel between Claude Code, Codex, Kiro, Cursor, Gemini CLI and Antigravity. Local, and free for personal use, education and research; active only in repos you turn on with bees init.",
+      "category": "productivity",
+      "tags": [
+        "handoff",
+        "ai-dlc",
+        "kiro",
+        "codex",
+        "cursor",
+        "gemini"
+      ],
+      "license": "PolyForm-Noncommercial-1.0.0"
+    }
+  ]
+}
