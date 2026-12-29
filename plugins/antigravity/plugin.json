@@ -1,6 +1,18 @@
 {
   "name": "agentbees",
   "displayName": "AgentBees",
-  "version": "0.1.0",
-  "description": "Continuous session handoff between Antigravity CLI, Claude Code, Codex, Gemini CLI, Kiro and Cursor, built on AI-DLC."
+  "version": "0.1.22",
+  "description": "Hand off AI coding work between Antigravity, Claude Code, Codex, Cursor, Kiro and Gemini CLI: each new conversation starts with the prompts, decisions and spec progress from the last one. Active only in repos you turn on with bees init.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "AgentBees",
+    "url": "https://agentbees.ai"
+  },
+  "homepage": "https://agentbees.ai",
+  "repository": "https://github.com/agentbees/bees-releases",
+  "suggestedPrompts": [
+    "Continue.",
+    "Save the handoff, I'm switching tools.",
+    "What did the last session decide?"
+  ]
 }

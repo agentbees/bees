@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.22 (2026-12-29)
+
+- **AgentBees now works in the Antigravity desktop app, as a plugin.** `bees init --agy` installs an AgentBees plugin
+  in `~/.gemini/config/plugins/agentbees/` with the hooks, the bees MCP server, an always-on handoff rule and the
+  handoff skill. The Antigravity desktop app and the `agy` CLI both load it, and it shows under Plugins, where it can
+  be turned off and on. Earlier versions put the hooks in `~/.gemini/config/hooks.json`, which the desktop app did not
+  run; `bees init --agy` moves those entries into the plugin so nothing runs twice. Sessions are labelled
+  "Antigravity" instead of "Antigravity CLI".
+- **Grok Build support.** `bees init --grok` installs an AgentBees plugin for Grok Build (the `grok` CLI, which now
+  also answers to `agent` and `cursor-agent`) from `~/.agentbees/grok-plugin/` and turns it on, with hooks for every
+  Grok event, the bees MCP server and the handoff skill. Grok passes a session-start hook's output only to the person,
+  so the handoff reaches the agent with its first tool result. Grok sessions are recorded as Grok Build. Grok also runs
+  Claude Code hooks; bees now recognises those runs as Grok instead of logging them as Claude Code.
+- **An AgentBees plugin for Cursor.** The `agentbees/claude-marketplace` repository now also lists a Cursor-format
+  plugin (`.cursor-plugin/marketplace.json`), for Cursor and the Grok Build desktop app: hooks with their own copy of
+  bees, the bees MCP server, the handoff rule and skill. Its README gives the install steps for every coding tool.
+
 ## 0.1.21 (2026-12-28)
 
 - **A new session is no longer told the work is "still open" in a tool that has quit.** After you quit Codex (or Kiro,

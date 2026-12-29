@@ -7,8 +7,8 @@ description: Save or read the AgentBees handoff so work can continue in another 
 
 The session-start hook already loaded the latest handoff into your context. Keep it current:
 
-1. At each approved AI-DLC checkpoint, and before you stop, call `bees_save_handoff` with:
-   - `where`: current stage, Unit and what is done
+1. At each checkpoint, and before you stop, call `bees_save_handoff` with:
+   - `where`: where the work stands and what is done
    - `decisions`: decisions made and why
    - `rejected`: options turned down and why
    - `questions`: anything still open

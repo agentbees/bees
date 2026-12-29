@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node ./scripts/bees.js hook cursor sessionStart --cursor-plugin"
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node ./scripts/bees.js hook cursor beforeSubmitPrompt --cursor-plugin"
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node ./scripts/bees.js hook cursor postToolUse --cursor-plugin"
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "node ./scripts/bees.js hook cursor postToolUseFailure --cursor-plugin"
+      }
+    ],
+    "preCompact": [
+      {
+        "command": "node ./scripts/bees.js hook cursor preCompact --cursor-plugin"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node ./scripts/bees.js hook cursor stop --cursor-plugin",
+        "loop_limit": 1
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node ./scripts/bees.js hook cursor sessionEnd --cursor-plugin"
+      }
+    ]
+  }
+}

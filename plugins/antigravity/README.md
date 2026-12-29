@@ -1,32 +1,47 @@
-# AgentBees plugin: Antigravity CLI (agy)
+# AgentBees plugin: Antigravity (desktop app and `agy` CLI)
 
-Maps Antigravity CLI hook events to `bees` commands and registers the local `bees` MCP server.
-Antigravity CLI replaced Gemini CLI for consumer accounts on June 18, 2026.
-Reference: https://antigravity.google/docs/hooks/
+One plugin for both Antigravity surfaces. It bundles:
+
+- `hooks.json`: maps Antigravity's hook events to `bees`;
+- `mcp_config.json`: the local `bees` MCP server (`bees_save_handoff`, `bees_get_handoff`, `bees_status`, …);
+- `rules/AGENTS.md`: an always-on rule to keep the handoff current;
+- `skills/handoff`: the handoff skill.
+
+It does nothing in repos without AgentBees.
 
 ## Install
 
-Option 1, user config (works today): `bees init --agy` adds an `"agentbees"` entry to
-`~/.gemini/config/hooks.json` and the `bees` server to `~/.gemini/config/mcp_config.json`, keeping
-everything else. agy does not load hooks from `~/.gemini/antigravity-cli/settings.json`. The hooks do
-nothing in repos without AgentBees. Check them in agy with `/hooks`.
+```bash
+bees init --agy
+```
 
-Option 2, plugin: install this folder with `agy plugin install` (needs `bees` on PATH). It bundles
-`hooks.json`, `mcp_config.json` and the `handoff` skill. Validate with `agy plugin validate --strict .`.
+Writes the plugin to `~/.gemini/config/plugins/agentbees/` (`%USERPROFILE%\.gemini\config\plugins\agentbees\` on
+Windows), with hooks and MCP pointing at your installed `bees`. The Antigravity desktop app and `agy` both load
+it from there. Earlier versions of bees put an `"agentbees"` entry in `~/.gemini/config/hooks.json` and the
+`bees` server in `mcp_config.json`, which the desktop app did not run; `bees init --agy` moves those into the
+plugin (backup: `*.bees-backup`) so nothing runs twice.
+
+Check it:
+
+- desktop app: **Plugins → Installed** lists AgentBees, switched on (restart the app if it is not listed yet);
+- CLI: `agy plugin list` shows `agentbees (enabled)`; `agy plugin validate --strict ~/.gemini/config/plugins/agentbees`.
+
+Turn it off or on under Plugins, or with `agy plugin disable agentbees` / `agy plugin enable agentbees`.
+
+This folder is the same plugin with its own copy of bees (`scripts/bees.js`, added by `bun run build:plugin`), so
+its hooks need only Node. Its MCP server runs `bees` from PATH.
 
 ## Events
 
-| agy event | Effect |
+| Antigravity event | Effect |
 | --- | --- |
-| `SessionStart` | Injects the brief + changes since as a system message (`injectSteps`); closes the previous agy conversation on this machine (agy has no session end) |
+| `SessionStart` | Injects the brief + changes since as a system message (`injectSteps`); closes the previous Antigravity conversation on this machine (Antigravity has no session end) |
 | `PostToolUse` | Logs `write_file` / `edit_file` (args `Path`), `run_command` (`CommandLine`) and MCP calls; skips read-only tools; marks failures |
 | `Stop` | Once enough changes are unbriefed, asks the agent once to save the brief (`decision: "continue"`); `continuationActive` prevents loops |
 
-## Open points (no live agy run yet)
+## Notes
 
-- The docs show `SessionStart` and `Stop` handlers listed directly under the event, but the schema text
-  mentions a `hooks` array. This package follows the example; switch if agy rejects it.
-- agy has no compression event, so the handoff is not re-sent after a condense. Agents can call
+- Antigravity has no compression event, so the handoff is not re-sent after a condense. Agents can call
   `bees_get_handoff` at any time.
-- Environment variables for hook processes are not documented; `bees` takes the project folder from
-  `workspacePaths[0]` in the payload.
+- Plugin hooks run with the plugin folder as their working directory (`sh -c` on macOS and Linux, `cmd /c` on
+  Windows); `bees` takes the project folder from `workspacePaths[0]` in the payload.
