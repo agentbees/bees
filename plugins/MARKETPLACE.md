@@ -38,22 +38,44 @@ aside.
 
 ## Antigravity (desktop app and `agy`)
 
-Antigravity installs plugins from its own marketplace or a local folder. The bees CLI sets it up:
+One plugin covers both the Antigravity desktop app and the `agy` CLI: they load plugins from the same folder,
+`~/.gemini/config/plugins/` (`%USERPROFILE%\.gemini\config\plugins\` on Windows). Antigravity's Plugins page installs
+only from Google's marketplace, so the AgentBees plugin is installed from a terminal.
 
-```bash
-bees init --agy
-```
+### Antigravity desktop app
 
-It installs the AgentBees plugin in `~/.gemini/config/plugins/agentbees/`; check it under Plugins → Installed, or
-with `agy plugin list`.
+1. Install the bees CLI (see [agentbees.ai](https://agentbees.ai)), then, in a terminal, run this in your project:
 
-Or install the plugin from this repository by hand (its hooks run its own copy of bees with Node; its MCP server
-needs `bees` on your PATH):
+   ```bash
+   bees init --agy
+   ```
+
+   It writes the AgentBees plugin to `~/.gemini/config/plugins/agentbees/` (hooks, the `bees` MCP server, an
+   always-on handoff rule and the handoff skill) and turns AgentBees on in this repo.
+2. Quit and reopen Antigravity, so it picks up the new plugin.
+3. Open **Plugins → Installed**. **AgentBees** is listed and switched on. If it isn't listed, restart Antigravity again.
+4. Open your project folder and start a conversation. The handoff from your last session (in any coding tool) is
+   given to the agent at the start; say "Continue." to pick up where it left off.
+
+To turn AgentBees off, switch it off on its card under **Plugins → Installed**; to remove it, delete the
+`~/.gemini/config/plugins/agentbees/` folder. It does nothing in repos where AgentBees isn't turned on.
+
+### `agy` CLI
+
+`bees init --agy` sets up the CLI too. Check it with `agy plugin list` (it shows `agentbees (enabled)`); turn it off
+or on with `agy plugin disable agentbees` / `agy plugin enable agentbees`.
+
+### By hand, from this repository
+
+The plugin is also in [plugins/antigravity](https://github.com/agentbees/bees-marketplace/tree/main/plugins/antigravity). Its hooks run its own copy of bees with Node; its
+MCP server needs `bees` on your PATH.
 
 ```bash
 git clone https://github.com/agentbees/bees-marketplace.git
 agy plugin install ./bees-marketplace/plugins/antigravity
 ```
+
+Then restart the desktop app and check **Plugins → Installed** as above.
 
 ## Codex, Kiro and Gemini CLI
 

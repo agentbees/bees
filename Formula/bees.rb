@@ -2,7 +2,7 @@
 class Bees < Formula
   desc "Hand off AI coding sessions between Claude Code, Codex, Gemini, Kiro and Cursor"
   homepage "https://agentbees.ai"
-  version "0.1.23"
+  version "0.1.24"
   license "PolyForm-Noncommercial-1.0.0"
 
   livecheck do
@@ -11,23 +11,23 @@ class Bees < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.23/bees-darwin-arm64"
-      sha256 "ccae112561e759d90a87bfc2dbdcf51a65fe7eb9840e4a3787ba51870f1a9ab7"
+      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.24/bees-darwin-arm64"
+      sha256 "7bc12e2e3efb05fee29036f470b62e1e9fb865b042bad84b70a5f403647e1418"
     end
     on_intel do
-      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.23/bees-darwin-x64"
-      sha256 "7099dbf4003c5e93f6d8b601d2ff69718d8be60e4a21d5fdd95ad078dd40b11d"
+      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.24/bees-darwin-x64"
+      sha256 "892b1552547e40766fad6fe434aca1e58212f8e7791de29d25cfc8136ff5f5ff"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.23/bees-linux-arm64"
-      sha256 "18d38d7763eaabcd17b366b05473b5e36b2e1b9f8fd7e5e2deefd684ea79a420"
+      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.24/bees-linux-arm64"
+      sha256 "538e409568996c44bedd4af57d1f9c3a6c3e2fada7765fe3c62462ebe74c72c2"
     end
     on_intel do
-      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.23/bees-linux-x64"
-      sha256 "c339d720aff5599b7ba8e2c7485813435c275e0057e31e3cb607157cb09f6b2b"
+      url "https://github.com/agentbees/bees-releases/releases/download/v0.1.24/bees-linux-x64"
+      sha256 "905d4384268dbcddf3e21033bdc900fa55f6954578ab1ab2f3602344d2a50411"
     end
   end
 

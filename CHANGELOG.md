@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.24 (2026-12-29)
+
+- **Step-by-step Antigravity desktop install in the marketplace README**: run `bees init --agy`, restart Antigravity,
+  and check AgentBees under Plugins → Installed; plus how to turn it off or remove it, the `agy` CLI checks and the
+  by-hand install from a clone.
+
 ## 0.1.23 (2026-12-29)
 
 - **The plugin marketplace is now `agentbees/bees-marketplace`** (it was `agentbees/claude-marketplace`, which still
