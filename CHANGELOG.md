@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.23 (2026-12-29)
+
+- **The plugin marketplace is now `agentbees/bees-marketplace`** (it was `agentbees/claude-marketplace`, which still
+  redirects, so existing installs keep working). Besides the Claude Code and Cursor plugins it now carries the
+  Antigravity plugin, for `agy plugin install` from a clone; its README gives the install steps for every coding tool.
+
 ## 0.1.22 (2026-12-29)
 
 - **AgentBees now works in the Antigravity desktop app, as a plugin.** `bees init --agy` installs an AgentBees plugin

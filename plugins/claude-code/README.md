@@ -23,21 +23,21 @@ Node or Bun, whichever is on your PATH, and its MCP server (the `bees_*` tools) 
 In Claude Code:
 
 ```
-/plugin marketplace add agentbees/claude-marketplace
+/plugin marketplace add agentbees/bees-marketplace
 /plugin install agentbees@agentbees
 ```
 
-Or from a shell: `claude plugin marketplace add agentbees/claude-marketplace`, then
+Or from a shell: `claude plugin marketplace add agentbees/bees-marketplace`, then
 `claude plugin install agentbees@agentbees`. Restart Claude Code afterwards so it loads the hooks.
 
 **In the Claude desktop app:**
 
 1. Open **Plugins**, then **Add → Add marketplace**.
-2. In **URL**, enter `agentbees/claude-marketplace` (or the full address, `https://github.com/agentbees/claude-marketplace`) and click **Sync**.
+2. In **URL**, enter `agentbees/bees-marketplace` (or the full address, `https://github.com/agentbees/bees-marketplace`) and click **Sync**.
 3. Install **AgentBees** from the list, and check it shows as enabled. You can also manage it from a local Code
    session with **+ → Plugins**.
 
-Add only the `agentbees/claude-marketplace` marketplace: it's where each release publishes the plugin. To update later, refresh
+Add only the `agentbees/bees-marketplace` marketplace: it's where each release publishes the plugin. To update later, refresh
 the marketplace and update the plugin (`claude plugin marketplace update agentbees`, then
 `claude plugin update agentbees@agentbees`).
 

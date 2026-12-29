@@ -99,9 +99,9 @@ Antigravity in `~/.gemini/config`; Cursor in `~/.cursor`. Kiro reads hooks only 
 the closest one acts: the repo's, then your user's, then the plugin's, so nothing is recorded twice. The
 [user guide](docs/guide.md) walks through every tool, everyday use and troubleshooting.
 
-Using the Claude Code plugin instead? In Claude Code run `/plugin marketplace add agentbees/claude-marketplace` and
+Using the Claude Code plugin instead? In Claude Code run `/plugin marketplace add agentbees/bees-marketplace` and
 `/plugin install agentbees@agentbees`. In the Claude desktop app: **Plugins → Add → Add marketplace**, enter
-`agentbees/claude-marketplace` (or `https://github.com/agentbees/claude-marketplace`), click **Sync**, then install **AgentBees**. Then turn
+`agentbees/bees-marketplace` (or `https://github.com/agentbees/bees-marketplace`), click **Sync**, then install **AgentBees**. Then turn
 each repo on with `bees init --no-claude --no-mcp` (or `npx @agentbees-cli/bees init --no-claude --no-mcp`, or use
 auto-enable). The plugin stands aside where user or repo hooks exist. Details:
 [plugins/claude-code](plugins/claude-code/README.md).
@@ -401,7 +401,7 @@ keeps an automatic brief on disk. Kiro has no session end: the next Kiro session
 `Edit` / `StrReplace`, `Shell` and `Task` calls; `stop` cannot block in Cursor, so when the brief is due it sends
 one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
-## Known limits (v0.1.22)
+## Known limits (v0.1.23)
 
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.

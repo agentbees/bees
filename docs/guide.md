@@ -58,12 +58,12 @@ Check the install with `bees --version`.
 **Claude Code users** can install the plugin instead of (or as well as) the npm package. In Claude Code:
 
 ```
-/plugin marketplace add agentbees/claude-marketplace
+/plugin marketplace add agentbees/bees-marketplace
 /plugin install agentbees@agentbees
 ```
 
-In the Claude desktop app: **Plugins → Add → Add marketplace**, enter `agentbees/claude-marketplace` (or
-`https://github.com/agentbees/claude-marketplace`), click **Sync**, then install **AgentBees**. Restart Claude Code after
+In the Claude desktop app: **Plugins → Add → Add marketplace**, enter `agentbees/bees-marketplace` (or
+`https://github.com/agentbees/bees-marketplace`), click **Sync**, then install **AgentBees**. Restart Claude Code after
 installing.
 
 The plugin is active only in repositories you turn on (next step); everywhere else it does nothing. With the

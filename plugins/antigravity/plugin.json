@@ -1,7 +1,7 @@
 {
   "name": "agentbees",
   "displayName": "AgentBees",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "description": "Hand off AI coding work between Antigravity, Claude Code, Codex, Cursor, Kiro and Gemini CLI: each new conversation starts with the prompts, decisions and spec progress from the last one. Active only in repos you turn on with bees init.",
   "logo": "assets/logo.png",
   "author": {

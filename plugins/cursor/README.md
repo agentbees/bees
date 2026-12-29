@@ -7,7 +7,7 @@ Hooks for the Cursor IDE and the Cursor `agent` CLI, which share `hooks.json`.
 Either the plugin, or `bees init --cursor` (if both are present, the plugin stands aside).
 
 **Plugin** (Cursor, and the Grok Build desktop app, which reads Cursor's plugin format): add
-`agentbees/claude-marketplace` as a plugin marketplace and install **agentbees**. It bundles its own copy of bees
+`agentbees/bees-marketplace` as a plugin marketplace and install **agentbees**. It bundles its own copy of bees
 (`scripts/bees.js`, so its hooks need only Node), `hooks/hooks.json`, the `bees` MCP server in `mcp.json` (needs
 `bees` on PATH), the always-on rule [rules/agentbees.mdc](rules/agentbees.mdc) and the handoff skill.
 

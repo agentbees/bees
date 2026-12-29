@@ -1,14 +1,14 @@
 {
   "name": "agentbees",
   "displayName": "AgentBees",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "description": "Hand off AI coding work between Cursor, Grok Build, Claude Code, Codex, Antigravity and Kiro: each new chat starts with the prompts, decisions and spec progress from the last one. Active only in repos you turn on with bees init.",
   "author": {
     "name": "AgentBees",
     "url": "https://agentbees.ai"
   },
   "homepage": "https://agentbees.ai",
-  "repository": "https://github.com/agentbees/claude-marketplace",
+  "repository": "https://github.com/agentbees/bees-marketplace",
   "license": "PolyForm-Noncommercial-1.0.0",
   "logo": "assets/logo.png"
 }
