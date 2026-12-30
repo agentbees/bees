@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.26 (2026-12-30)
+
+- **`bees init` tells Grok Build desktop users to trust the folder.** Until a folder is trusted, the desktop app
+  asks before every project hook; `bees init --grok` and `--cursor` in a project install now say to send `/hooks-trust`
+  in a Grok chat on the project (Grok's own command for this).
+
 ## 0.1.25 (2026-12-30)
 
 - **AgentBees now works in the Grok Build desktop app.** The desktop app runs Cursor's agent: it reads Cursor's
