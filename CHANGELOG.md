@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.27 (2026-12-30)
+
+- The Claude Code, Antigravity and Cursor plugins now start on Node 18 too. Their bundled bees failed to load there ("Cannot use import statement outside a module"), so the plugin's MCP server showed "Connection closed".
+
 ## 0.1.26 (2026-12-30)
 
 - **`bees init` tells Grok Build desktop users to trust the folder.** Until a folder is trusted, the desktop app
