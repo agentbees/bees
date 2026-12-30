@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.25 (2026-12-30)
+
+- **AgentBees now works in the Grok Build desktop app.** The desktop app runs Cursor's agent: it reads Cursor's
+  `hooks.json` and `mcp.json`, not the grok plugin, so `bees init --grok` now also sets up those files. Its events are
+  recorded as Grok Build, not Cursor (each desktop chat has a folder under `~/.grok/agent-host-daemon/sessions`), and
+  the handoff is sent again with the agent's first tool result, since a new desktop chat did not start with it.
+  `bees doctor` and `bees doctor --live` report the desktop app and the grok terminal separately.
+- **Project installs set up Cursor and Grok Build desktop completely, inside the project.** With bees in the project's
+  `node_modules` (`npm install --save-dev @agentbees-cli/bees`), `bees init --cursor` or `--grok` writes the project's
+  own `.cursor/hooks.json` and `.cursor/mcp.json`, naming bees relative to the project (`${workspaceFolder}` in
+  `mcp.json`), so they work for every teammate after `npm install` and nothing is written to `~/.cursor`. `bees init`
+  run again finds them set up, and `bees doctor` passes for a Cursor or Grok-only project without Claude Code. User-level
+  Cursor hooks now carry `--user` and stand aside in a project that has its own, so no event is recorded twice.
+- **`npx bees init` in a project install is recognized as one.** `npx` puts the project's `node_modules/.bin` on PATH,
+  which made bees take itself for a global install and write user-wide files pointing into the project.
+- **`bees <command> --help` prints help.** `bees init --help` used to run `bees init`.
+
 ## 0.1.24 (2026-12-29)
 
 - **Step-by-step Antigravity desktop install in the marketplace README**: run `bees init --agy`, restart Antigravity,
