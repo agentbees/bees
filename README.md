@@ -8,8 +8,8 @@
 # AgentBees: switch AI coding tools without starting over
 
 Start in one AI coding tool, continue in another. `bees` gives every new session the prompts, decisions and
-spec progress from the last one, in **Claude Code**, **Codex**, **Kiro**, **Cursor**, **Gemini CLI** and
-**Antigravity CLI**, on this machine or any other. Works with AI-DLC, with Kiro specs, or with neither.
+spec progress from the last one, in **Claude Code**, **Codex**, **Kiro**, **Cursor**, **Gemini CLI**,
+**Antigravity**, **Grok Build** and **OpenCode**, on this machine or any other. Works with AI-DLC, with Kiro specs, or with neither.
 
 Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), and local: on one machine everything
 stays in your repo, and `bees` makes no network calls. Free for personal use, education, research, non-profits and
@@ -24,6 +24,23 @@ knowledge and search, troubleshooting. More in [docs/](docs/README.md).
 
 **[Walkthrough](WALKTHROUGH.md)**: 20 screenshots of one real task that Claude Code starts and Codex finishes.
 Try it yourself with the [demo repository](https://github.com/agentbees/agentbees-demo).
+
+## Supported coding tools
+
+| Tool | Where it works | Set up with | Status |
+| --- | --- | --- | --- |
+| Claude Code | terminal, desktop app, IDE extensions | `bees init`, or the plugin from [bees-marketplace](https://github.com/agentbees/bees-marketplace) | verified live |
+| Codex | `codex` CLI | `bees init --codex` | verified live |
+| Cursor | Cursor IDE, `agent` CLI | `bees init --cursor`, or the Cursor plugin | verified live |
+| Grok Build | `grok` CLI, Grok Build desktop app | `bees init --grok` | verified live |
+| Antigravity | desktop app, `agy` CLI | `bees init --agy` (installs the Antigravity plugin) | verified live |
+| Kiro | Kiro IDE, `kiro-cli --v3` | `bees init --kiro` in each repo | verified live |
+| OpenCode | desktop app, `opencode` terminal (2.x) | `bees init --opencode` | verified live (new in 0.1.28) |
+| Gemini CLI | `gemini` CLI | `bees init --gemini` | built from its hook reference, not run live |
+
+`bees init` finds the tools installed here and asks before setting them up. Run it again after installing another
+tool: it adds only the new one. How each tool is handled: the "How it behaves in …" sections and the known limits
+below.
 
 ## Install
 
@@ -66,7 +83,7 @@ asks you to review the new hooks: choose **Trust all and continue**, or Codex wo
 cd your-repo && bees init
 ```
 
-`bees init` asks before it looks for Claude Code, Codex, Gemini CLI, Antigravity, Cursor and Kiro in this repository
+`bees init` asks before it looks for Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Kiro, Grok Build and OpenCode in this repository
 (`.claude`, `.kiro`, ...) and your user folder. Then it lists what it found and the files it would change, and asks
 again before setting them up. If you say no to either, nothing changes. Nothing it looks at leaves your computer.
 
@@ -401,7 +418,19 @@ keeps an automatic brief on disk. Kiro has no session end: the next Kiro session
 `Edit` / `StrReplace`, `Shell` and `Task` calls; `stop` cannot block in Cursor, so when the brief is due it sends
 one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 
-## Known limits (v0.1.27)
+## How it behaves in OpenCode
+
+`bees init --opencode` writes one plugin file, `~/.config/opencode/plugins/agentbees/index.js`, which the OpenCode
+desktop app and the `opencode` terminal load at startup (OpenCode 2.x). The plugin adds the bees MCP server, sends
+the person's prompts, changing tool calls (`write`, `edit`, `bash`, `task`, and code-mode `execute` scripts that call
+other tools), the reply and the end of each turn to
+`bees hook opencode`, and puts the handoff in the system prompt of every model request of the session, with notes
+about other sessions' changes for the current turn. OpenCode can't keep the agent going after a turn, so when the
+brief is due the reminder reaches the agent with the next prompt. OpenCode keeps a session after its window closes, so
+it can be resumed, and reports no end until the session is deleted or OpenCode stops: an OpenCode session therefore
+holds the repo only while it is working, from each prompt to the end of that turn.
+
+## Known limits (v0.1.28)
 
 - Active intent is the AI-DLC intent whose `aidlc-state.md` changed last (override with `BEES_INTENT`).
 - AI-DLC state is read best-effort from `aidlc-state.md` field names; review detection uses the `Status` field.
@@ -412,6 +441,7 @@ one `followup_message` (`loop_limit: 1`); `sessionEnd` closes the session.
 - Antigravity CLI is verified in a live agy 1.6.1 session, with the hooks in the repo's own `.agents/hooks.json`; the user-level `~/.gemini/config/hooks.json` that `bees init --agy` writes uses the same entry but has not been run live.
 - Kiro support is verified live in Kiro IDE (handoff delivered on the first prompt, changes logged, double start fixed); Kiro CLI on the v3 engine is verified live too (kiro-cli 2.35, `kiro-cli --v3`): session start, prompts, file edits, commands, the reply and decisions arrive; the reply is read from Kiro's own session file, since its Stop hook doesn't carry it. Kiro runs the hooks only in a trusted folder: trust it, then reload the window.
 - Cursor is verified in a live cursor-agent 2026.12.15 session, with the hooks in the repo's own `.cursor/hooks.json`: session start, prompts, file edits, commands, the to-do list (read from Cursor's transcript, since its to-do tool sends no hook), the reply and decisions. The user-level `~/.cursor/hooks.json` that `bees init --cursor` writes has not been run live. Cursor also runs Claude Code plugin hooks (Third-Party Imports); bees records those as Cursor, and only when Cursor has no bees hooks of its own.
+- OpenCode is verified live with OpenCode 2.7.0 on macOS, in the desktop app and with `opencode run`: the handoff in the system prompt, the bees MCP tools, prompts, file edits, the reply and the session end. A session is recorded as ended only when it is deleted or OpenCode stops; it holds the repo only during a turn. Not yet run on Windows. OpenCode 1.x plugins use another API and are not supported.
 - `.mcp.json` and `settings.local.json` hold this machine's absolute path to `bees`; use the plugin to share a setup.
 - Archived conversations stay on the machine they were recorded on; cloud sync (Pro) does not carry them yet. The project knowledge travels through git.
 - Cursor transcript files are read by a format-tolerant parser (its entry shapes are not documented); Kiro conversations hold prompts and final replies, not tool calls.

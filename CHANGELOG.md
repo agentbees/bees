@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.28 (2026-12-31)
+
+AgentBees now works with **8 coding tools**: Claude Code, Codex, Cursor, Grok Build, Antigravity, Kiro, OpenCode
+(new) and Gemini CLI. Set up any of them with `bees init`; the README lists where each works and how it is verified.
+
+- **OpenCode support.** `bees init --opencode` installs the AgentBees plugin for OpenCode 2.x in
+  `~/.config/opencode/plugins/agentbees/`, loaded by the OpenCode desktop app and the `opencode` terminal. It adds the
+  bees MCP server, records prompts, file edits, commands, replies and session ends as OpenCode, and gives the agent the
+  handoff and notes about other sessions' changes through the system prompt. `bees init` and `bees init --global` find
+  OpenCode and offer to set it up; `bees doctor` and `bees doctor --live` report it.
+
 ## 0.1.27 (2026-12-30)
 
 - The Claude Code, Antigravity and Cursor plugins now start on Node 18 too. Their bundled bees failed to load there ("Cannot use import statement outside a module"), so the plugin's MCP server showed "Connection closed".

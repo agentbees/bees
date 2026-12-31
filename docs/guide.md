@@ -1,7 +1,7 @@
 # AgentBees user guide
 
-AgentBees lets you switch between AI coding tools (Claude Code, Codex, Gemini CLI, Antigravity CLI, Kiro and
-Cursor) without starting over. Every new session, in any of them, starts with what the last one did: your
+AgentBees lets you switch between AI coding tools (Claude Code, Codex, Cursor, Grok Build, Antigravity, Kiro,
+OpenCode and Gemini CLI) without starting over. Every new session, in any of them, starts with what the last one did: your
 prompts, the decisions made, the AI-DLC stage or Kiro spec progress, and the next step. Nothing earlier is lost:
 the full conversations and the project's lasting knowledge stay searchable.
 
@@ -120,7 +120,7 @@ bees init --global
 
 This finds the coding tools you have installed and sets each one up for your user: Claude Code (hooks in
 `~/.claude/settings.json`, and the `bees` MCP server through `claude mcp add --scope user`), Codex, Gemini CLI,
-Antigravity, Cursor, and Kiro's MCP server. Tools it doesn't find are listed as skipped; install them and run it
+Antigravity, Cursor, Grok Build, OpenCode, and Kiro's MCP server. Tools it doesn't find are listed as skipped; install them and run it
 again. `--only claude,codex` limits it to some tools.
 
 Then run `bees init` in each repository, or turn them all on:
@@ -163,9 +163,11 @@ Check where you are with `bees status` (it names the workspace, if any) and `bee
 | Claude Code | Your user, or one repo | `bees init --global --only claude`, or plain `bees init` for one repo | Approve the `bees` MCP server when Claude Code asks |
 | Codex | Your user | `bees init --codex` | In Codex: type `/hooks`, press `t` to trust all, then `Esc` |
 | Gemini CLI | Your user | `bees init --gemini` | Nothing; restart Gemini CLI if it is open |
-| Antigravity CLI | Your user | `bees init --agy` | Nothing; restart `agy` if it is open |
+| Antigravity (desktop app and `agy`) | Your user | `bees init --agy` | Restart Antigravity; check Plugins → Installed shows AgentBees |
 | Kiro (IDE, or `kiro-cli --v3`) | Each repo (MCP server: your user) | `bees init --kiro` in each repo | Trust the folder in Kiro, then reload the window |
 | Cursor (IDE or `agent` CLI) | Your user | `bees init --cursor` | Restart Cursor |
+| Grok Build (`grok` CLI and desktop app) | Your user | `bees init --grok` | Restart Grok Build; in the desktop app, send `/hooks-trust` once in a chat on the project |
+| OpenCode (desktop app and `opencode`, 2.x) | Your user | `bees init --opencode` | Restart OpenCode (desktop app, or quit `opencode`) |
 
 If Claude Code has more than one set of AgentBees hooks (a repo's, your user's, the plugin's), only the closest one
 acts: the repo's, then your user's, then the plugin's. Details for each tool: [plugins/](../plugins/).
@@ -380,9 +382,11 @@ with `agentbees`, or the `bees` MCP server) and keep everything else.
 | Claude Code | Per repository (above); with `bees init --global`, the hooks ending in `--user` in `~/.claude/settings.json` and `claude mcp remove --scope user bees`; with the plugin, `/plugin uninstall agentbees` |
 | Codex | `~/.codex/hooks.json`, and the `[mcp_servers.bees]` section in `~/.codex/config.toml` |
 | Gemini CLI | `~/.gemini/settings.json` (hooks named `agentbees-…` and the `bees` MCP server) |
-| Antigravity CLI | The `agentbees` entry in `~/.gemini/config/hooks.json`, and `bees` in `~/.gemini/config/mcp_config.json` |
+| Antigravity | The plugin folder `~/.gemini/config/plugins/agentbees/` (earlier versions: the `agentbees` entry in `~/.gemini/config/hooks.json` and `bees` in `~/.gemini/config/mcp_config.json`) |
 | Kiro | `.kiro/hooks/agentbees.json` in each repository, and `bees` in `~/.kiro/settings/mcp.json` |
 | Cursor | `~/.cursor/hooks.json`, and `bees` in `~/.cursor/mcp.json` |
+| Grok Build | The plugin folder `~/.agentbees/grok-plugin/` (run `grok plugin uninstall agentbees` first), and the Cursor files above for the desktop app |
+| OpenCode | The plugin folder `~/.config/opencode/plugins/agentbees/` |
 
 `bees init` saved a backup next to files it changed the first time (for example `settings.json.bees-backup`),
 if you'd rather restore that.

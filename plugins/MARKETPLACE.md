@@ -2,7 +2,7 @@
 
 The plugin marketplace for **AgentBees**: move to another coding tool, change machines or hand over to a teammate,
 and the next session continues where the last left off. Your prompts, decisions and spec progress travel between
-Claude Code, Codex, Cursor, Grok Build, Antigravity, Kiro and Gemini CLI.
+Claude Code, Codex, Cursor, Grok Build, Antigravity, OpenCode, Kiro and Gemini CLI.
 
 Each plugin is active only in repos you turn on with `bees init`, and everything stays on your machine. Install the
 bees CLI first: see [agentbees.ai](https://agentbees.ai).
@@ -76,6 +76,18 @@ agy plugin install ./bees-marketplace/plugins/antigravity
 ```
 
 Then restart the desktop app and check **Plugins → Installed** as above.
+
+## OpenCode (desktop app and `opencode`)
+
+OpenCode 2.x loads plugins from its own folder, so the AgentBees plugin for it comes with the bees CLI, not from this
+marketplace:
+
+```bash
+bees init --opencode
+```
+
+It writes `~/.config/opencode/plugins/agentbees/index.js`. Restart OpenCode; the bees MCP tools then show in a
+session, and the agent starts with the handoff. To remove it, delete that folder.
 
 ## Codex, Kiro and Gemini CLI
 
